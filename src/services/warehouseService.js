@@ -1,31 +1,31 @@
-import { warehousesAPI } from '../config/axios';
+import { gatewayAPI } from '../config/axios';
 
-// Warehouse API calls
+// Warehouse API calls - Gateway vasitəsilə
 export const warehouseService = {
   // Get all warehouses
-  getAll: () => warehousesAPI.get('/warehouses'),
+  getAll: () => gatewayAPI.get('/api/1.1/warehouses'),
   
   // Get warehouse by ID
-  getById: (id) => warehousesAPI.get(`/warehouses/${id}`),
+  getById: (id) => gatewayAPI.get(`/api/1.1/warehouses/${id}`),
+  
+  // Get warehouse by code
+  getByCode: (code) => gatewayAPI.get(`/api/1.1/warehouses/code/${code}`),
   
   // Create warehouse
-  create: (data) => warehousesAPI.post('/warehouses', data),
+  create: (data) => gatewayAPI.post('/api/1.1/warehouses', data),
   
   // Update warehouse
-  update: (id, data) => warehousesAPI.put(`/warehouses/${id}`, data),
+  update: (id, data) => gatewayAPI.put(`/api/1.1/warehouses/${id}`, data),
   
   // Delete warehouse (soft delete)
-  delete: (id) => warehousesAPI.delete(`/warehouses/${id}`),
+  delete: (id) => gatewayAPI.delete(`/api/1.1/warehouses/${id}`),
   
   // Get warehouse stocks
-  getStocks: (id) => warehousesAPI.get(`/warehouses/${id}/stocks`),
+  getStocks: (id) => gatewayAPI.get(`/api/1.1/warehouses/${id}/stocks`),
   
   // Get warehouse movements
   getMovements: (id, type) => {
     const params = type ? { type } : {};
-    return warehousesAPI.get(`/warehouses/${id}/movements`, { params });
+    return gatewayAPI.get(`/api/1.1/warehouses/${id}/movements`, { params });
   },
-  
-  // Get warehouse by code (for barcode scanning)
-  getByCode: (code) => warehousesAPI.get(`/warehouses/code/${code}`),
 };

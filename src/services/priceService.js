@@ -1,39 +1,39 @@
-import { ordersAPI } from '../config/axios';
+import { gatewayAPI } from '../config/axios';
 
-// Price API calls
+// Price API calls - Gateway vasitəsilə
 export const priceService = {
   // Get all prices with filters
-  getAll: (params = {}) => ordersAPI.get('/prices', { params }),
+  getAll: (params = {}) => gatewayAPI.get('/api/1.1/prices', { params }),
   
   // Get price by ID
-  getById: (id) => ordersAPI.get(`/prices/${id}`),
+  getById: (id) => gatewayAPI.get(`/api/1.1/prices/${id}`),
   
   // Get prices by product
-  getByProduct: (productId) => ordersAPI.get(`/prices/product/${productId}`),
+  getByProduct: (productId) => gatewayAPI.get(`/api/1.1/prices/product/${productId}`),
   
   // Get prices by warehouse
-  getByWarehouse: (warehouseId) => ordersAPI.get(`/prices/warehouse/${warehouseId}`),
+  getByWarehouse: (warehouseId) => gatewayAPI.get(`/api/1.1/prices/warehouse/${warehouseId}`),
   
   // Get current price for product
   getCurrentPrice: (productId, warehouseId, priceType = 'SELLING') => {
     const params = { priceType };
     if (warehouseId) params.warehouseId = warehouseId;
-    return ordersAPI.get(`/prices/product/${productId}/current`, { params });
+    return gatewayAPI.get(`/api/1.1/prices/product/${productId}/current`, { params });
   },
   
   // Create price
-  create: (data) => ordersAPI.post('/prices', data),
+  create: (data) => gatewayAPI.post('/api/1.1/prices', data),
   
   // Update price
-  update: (id, data) => ordersAPI.put(`/prices/${id}`, data),
+  update: (id, data) => gatewayAPI.put(`/api/1.1/prices/${id}`, data),
   
   // Delete price
-  delete: (id) => ordersAPI.delete(`/prices/${id}`),
+  delete: (id) => gatewayAPI.delete(`/api/1.1/prices/${id}`),
   
   // Get price history
   getHistory: (productId, warehouseId) => {
     const params = {};
     if (warehouseId) params.warehouseId = warehouseId;
-    return ordersAPI.get(`/prices/product/${productId}/history`, { params });
+    return gatewayAPI.get(`/api/1.1/prices/product/${productId}/history`, { params });
   },
 };

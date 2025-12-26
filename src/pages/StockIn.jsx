@@ -63,8 +63,22 @@ const StockIn = () => {
     setIsScannerOpen(false);
     setLoading(true);
     try {
+      // Barcode-u təmizlə: boşluqları sil və trim et
+      const cleanedBarcode = barcode ? barcode.replace(/\s+/g, '').trim() : '';
+      
+      if (!cleanedBarcode) {
+        toast({
+          title: 'Xəta',
+          description: 'Anbar kodu boşdur. Zəhmət olmasa barcode-u yenidən scan edin.',
+          status: 'error',
+          duration: 3000,
+        });
+        setLoading(false);
+        return;
+      }
+
       // Barcode anbar kodu kimi istifadə edilir
-      const response = await warehouseService.getByCode(barcode);
+      const response = await warehouseService.getByCode(cleanedBarcode);
       const warehouse = response.data;
       setSelectedWarehouse(warehouse);
       setStep(2);
@@ -75,13 +89,14 @@ const StockIn = () => {
         duration: 2000,
       });
     } catch (error) {
+      console.error('Warehouse scan xətası:', error);
       toast({
         title: 'Xəta',
         description:
           error.response?.data?.message ||
-          'Anbar tapılmadı. Zəhmət olmasa barcode-u yoxlayın.',
+          `Anbar tapılmadı. Barcode: ${barcode}. Zəhmət olmasa anbar barcode-unu yoxlayın.`,
         status: 'error',
-        duration: 3000,
+        duration: 5000,
       });
     } finally {
       setLoading(false);
@@ -92,10 +107,48 @@ const StockIn = () => {
     setIsScannerOpen(false);
     setLoading(true);
     try {
-      const response = await productService.getByBarcode(barcode);
+      // Barcode-u təmizlə: boşluqları, tire və digər simvolları sil
+      let cleanedBarcode = barcode ? String(barcode).trim() : '';
+      
+      // Bütün boşluqları, tire və digər simvolları sil (yalnız rəqəmlər və hərflər)
+      cleanedBarcode = cleanedBarcode.replace(/[\s\-_\.]/g, '');
+      
+      if (!cleanedBarcode) {
+        toast({
+          title: 'Xəta',
+          description: 'Barcode boşdur. Zəhmət olmasa barcode-u yenidən scan edin.',
+          status: 'error',
+          duration: 3000,
+        });
+        setLoading(false);
+        return;
+      }
+
+      console.log('Barcode axtarışı:', cleanedBarcode);
+
+      // Əvvəlcə barcode ilə axtar
+      let response;
+      try {
+        response = await productService.getByBarcode(cleanedBarcode);
+      } catch (barcodeError) {
+        // Əgər barcode ilə tapılmadısa, kod kimi də yoxla
+        console.log('Barcode ilə tapılmadı, kod kimi yoxlanılır:', cleanedBarcode);
+        try {
+          response = await productService.getByCode(cleanedBarcode);
+        } catch (codeError) {
+          // Hər iki cəhd uğursuz oldu
+          throw barcodeError;
+        }
+      }
+
       const product = response.data;
+      
+      if (!product) {
+        throw new Error('Məhsul tapılmadı');
+      }
+
       setScannedProduct(product);
-      setScannedBarcode(barcode); // Scan edilən barcode-u saxla
+      setScannedBarcode(cleanedBarcode); // Təmizlənmiş barcode-u saxla
       setStep(3);
       toast({
         title: 'Uğurlu',
@@ -104,13 +157,29 @@ const StockIn = () => {
         duration: 2000,
       });
     } catch (error) {
+      console.error('Barcode scan xətası:', error);
+      console.error('Error response:', error.response);
+      
+      const errorMessage = error.response?.data?.message || 
+                          error.response?.data?.error ||
+                          `Məhsul tapılmadı. Barcode: ${barcode}`;
+      
       toast({
         title: 'Xəta',
-        description:
-          error.response?.data?.message ||
-          'Məhsul tapılmadı. Zəhmət olmasa barcode-u yoxlayın.',
+        description: (
+          <Box>
+            <Text mb={1}>{errorMessage}</Text>
+            <Text fontSize="sm" color="gray.500">
+              Axtarılan barcode: {barcode}
+            </Text>
+            <Text fontSize="sm" color="orange.500" mt={1}>
+              Zəhmət olmasa barcode-u yoxlayın və ya məhsulu əvvəlcə sistemə əlavə edin.
+            </Text>
+          </Box>
+        ),
         status: 'error',
-        duration: 3000,
+        duration: 7000,
+        isClosable: true,
       });
     } finally {
       setLoading(false);
@@ -191,7 +260,19 @@ const StockIn = () => {
     if (type === 'warehouse') {
       handleWarehouseScan(value);
     } else if (type === 'product') {
-      handleProductScan(value);
+      // Manual input üçün də barcode-u təmizlə
+      let cleanedBarcode = value ? String(value).trim() : '';
+      cleanedBarcode = cleanedBarcode.replace(/[\s\-_\.]/g, '');
+      if (cleanedBarcode) {
+      handleProductScan(cleanedBarcode);
+      } else {
+        toast({
+          title: 'Xəta',
+          description: 'Zəhmət olmasa barcode daxil edin',
+          status: 'error',
+          duration: 3000,
+        });
+      }
     }
   };
 
@@ -216,6 +297,14 @@ const StockIn = () => {
                   </HStack>
 
                   <VStack spacing={4} align="stretch">
+                    <Alert status="info" borderRadius="md" mb={2}>
+                      <AlertIcon />
+                      <AlertDescription>
+                        <Text fontSize="sm">
+                          <strong>Qeyd:</strong> Bu addımda anbar barcode-unu scan edin. Məhsul barcode-unu növbəti addımda scan edəcəksiniz.
+                        </Text>
+                      </AlertDescription>
+                    </Alert>
                     <Button
                       leftIcon={<FiCamera />}
                       colorScheme="blue"
@@ -306,6 +395,14 @@ const StockIn = () => {
                   )}
 
                   <VStack spacing={4} align="stretch">
+                    <Alert status="info" borderRadius="md" mb={2}>
+                      <AlertIcon />
+                      <AlertDescription>
+                        <Text fontSize="sm">
+                          <strong>Qeyd:</strong> İndi məhsul barcode-unu scan edin. Məhsulun sistemdə qeydiyyatdan keçmiş olması lazımdır.
+                        </Text>
+                      </AlertDescription>
+                    </Alert>
                     <Button
                       leftIcon={<FiCamera />}
                       colorScheme="green"

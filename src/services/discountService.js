@@ -1,33 +1,32 @@
-import { ordersAPI } from '../config/axios';
+import { gatewayAPI } from '../config/axios';
 
-// Discount API calls
+// Discount API calls - Gateway vasitəsilə
 export const discountService = {
   // Get all discounts
-  getAll: (params = {}) => ordersAPI.get('/discounts', { params }),
+  getAll: (params = {}) => gatewayAPI.get('/api/1.1/discounts', { params }),
   
   // Get discount by ID
-  getById: (id) => ordersAPI.get(`/discounts/${id}`),
+  getById: (id) => gatewayAPI.get(`/api/1.1/discounts/${id}`),
   
   // Get discount by code
-  getByCode: (code) => ordersAPI.get(`/discounts/code/${code}`),
+  getByCode: (code) => gatewayAPI.get(`/api/1.1/discounts/code/${code}`),
   
   // Get active discounts
-  getActive: () => ordersAPI.get('/discounts/active'),
+  getActive: () => gatewayAPI.get('/api/1.1/discounts/active'),
   
   // Create discount
-  create: (data) => ordersAPI.post('/discounts', data),
+  create: (data) => gatewayAPI.post('/api/1.1/discounts', data),
   
   // Update discount
-  update: (id, data) => ordersAPI.put(`/discounts/${id}`, data),
+  update: (id, data) => gatewayAPI.put(`/api/1.1/discounts/${id}`, data),
   
   // Delete discount
-  delete: (id) => ordersAPI.delete(`/discounts/${id}`),
+  delete: (id) => gatewayAPI.delete(`/api/1.1/discounts/${id}`),
   
   // Validate discount code
   validate: (code, orderAmount) => 
-    ordersAPI.post('/discounts/validate', { code, orderAmount }),
+    gatewayAPI.post('/api/1.1/discounts/validate', { code, orderAmount }),
   
-  // Apply discount to order
-  apply: (orderId, discountId) => 
-    ordersAPI.post(`/orders/${orderId}/discounts`, { discountId }),
+  // Search discounts
+  search: (query) => gatewayAPI.get('/api/1.1/discounts/search', { params: { q: query } }),
 };

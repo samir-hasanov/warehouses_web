@@ -13,6 +13,7 @@ import {
   CardBody,
   Heading,
   HStack,
+  VStack,
   Badge,
   IconButton,
   Input,
@@ -34,24 +35,29 @@ import {
   Spinner,
   Center,
 } from '@chakra-ui/react';
-import { FiPlus, FiEdit, FiTrash2, FiSearch } from 'react-icons/fi';
+import { FiPlus, FiEdit, FiTrash2, FiSearch, FiArrowRight } from 'react-icons/fi';
 import MainLayout from '../components/layout/MainLayout';
 import { productService } from '../services/productService';
 import { warehouseService } from '../services/warehouseService';
 import { categoryService } from '../services/categoryService';
 import { brandService } from '../services/brandService';
+import { stockService } from '../services/stockService';
+import { stockMovementService } from '../services/stockMovementService';
 
 const Products = () => {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedProduct, setSelectedProduct] = useState(null);
+  const [productStocks, setProductStocks] = useState({}); // {productId: [stocks]}
+  const [expandedProductId, setExpandedProductId] = useState(null);
 
   // Form state
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [unit, setUnit] = useState('ədəd');
+  const [unitQuantity, setUnitQuantity] = useState('');
 
   const [warehouses, setWarehouses] = useState([]);
   const [selectedWarehouseId, setSelectedWarehouseId] = useState('');
@@ -65,7 +71,15 @@ const Products = () => {
   const [brandSearchQuery, setBrandSearchQuery] = useState('');
 
   const { isOpen, onOpen, onClose } = useDisclosure();
+  const { isOpen: isTransferOpen, onOpen: onTransferOpen, onClose: onTransferClose } = useDisclosure();
   const toast = useToast();
+
+  // Transfer form state
+  const [transferProductId, setTransferProductId] = useState(null);
+  const [sourceWarehouseId, setSourceWarehouseId] = useState('');
+  const [targetWarehouseId, setTargetWarehouseId] = useState('');
+  const [transferQuantity, setTransferQuantity] = useState('');
+  const [availableQuantity, setAvailableQuantity] = useState(0);
 
   useEffect(() => {
     loadProducts();
@@ -81,6 +95,7 @@ const Products = () => {
       setName(selectedProduct.name || '');
       setDescription(selectedProduct.description || '');
       setUnit(selectedProduct.unit || 'ədəd');
+      setUnitQuantity('');
       if (selectedProduct.category?.id) {
         setSelectedCategoryId(String(selectedProduct.category.id));
       }
@@ -95,6 +110,7 @@ const Products = () => {
       setName('');
       setDescription('');
       setUnit('ədəd');
+      setUnitQuantity('');
       setSelectedCategoryId('');
       setSelectedBrandId('');
       setSelectedWarehouseId('');
@@ -106,10 +122,15 @@ const Products = () => {
     setLoading(true);
     try {
       const response = await productService.getAll();
-      setProducts(response.data || []);
+      const productsData = response.data || [];
+      setProducts(productsData);
+      
+      // Hər məhsulun stock məlumatlarını yüklə
+      for (const product of productsData) {
+        await loadProductStocks(product.id);
+      }
     } catch (error) {
       console.error('Məhsullar yüklənərkən xəta:', error);
-      // Backend hazır deyilsə, boş siyahı göstər
       setProducts([]);
       if (error.response?.status !== 404) {
         toast({
@@ -121,6 +142,33 @@ const Products = () => {
       }
     } finally {
       setLoading(false);
+    }
+  };
+
+  const loadProductStocks = async (productId) => {
+    try {
+      const response = await stockService.getByProduct(productId);
+      const stocks = response.data || [];
+      console.log(`Məhsul ${productId} stock məlumatları:`, stocks);
+      setProductStocks(prev => ({
+        ...prev,
+        [productId]: stocks
+      }));
+    } catch (error) {
+      console.error(`Məhsul ${productId} stock məlumatları yüklənərkən xəta:`, error);
+      // 404 xətası zamanı boş array qaytar (məhsul üçün stock yoxdur)
+      if (error.response?.status === 404) {
+        setProductStocks(prev => ({
+          ...prev,
+          [productId]: []
+        }));
+      } else {
+        // Digər xətalar zamanı da boş array qaytar
+        setProductStocks(prev => ({
+          ...prev,
+          [productId]: []
+        }));
+      }
     }
   };
 
@@ -206,6 +254,122 @@ const Products = () => {
     setSelectedProduct(null);
   };
 
+  const openTransferModal = (product) => {
+    setTransferProductId(product.id);
+    setSourceWarehouseId('');
+    setTargetWarehouseId('');
+    setTransferQuantity('');
+    setAvailableQuantity(0);
+    onTransferOpen();
+  };
+
+  const closeTransferModal = () => {
+    onTransferClose();
+    setTransferProductId(null);
+    setSourceWarehouseId('');
+    setTargetWarehouseId('');
+    setTransferQuantity('');
+    setAvailableQuantity(0);
+  };
+
+  const handleSourceWarehouseChange = (warehouseId) => {
+    setSourceWarehouseId(warehouseId);
+    if (warehouseId && transferProductId) {
+      const stocks = productStocks[transferProductId] || [];
+      const stock = stocks.find(s => s.warehouse?.id === Number(warehouseId) || s.warehouseId === Number(warehouseId));
+      const available = stock ? (stock.availableQuantity || stock.quantity || 0) : 0;
+      setAvailableQuantity(available);
+      if (transferQuantity && Number(transferQuantity) > available) {
+        setTransferQuantity('');
+      }
+    } else {
+      setAvailableQuantity(0);
+    }
+  };
+
+  const handleTransfer = async () => {
+    if (!sourceWarehouseId || !targetWarehouseId || !transferQuantity || Number(transferQuantity) <= 0) {
+      toast({
+        title: 'Xəta',
+        description: 'Zəhmət olmasa bütün sahələri doldurun',
+        status: 'error',
+        duration: 3000,
+      });
+      return;
+    }
+
+    if (Number(transferQuantity) > availableQuantity) {
+      toast({
+        title: 'Xəta',
+        description: `Mənbə anbarda yalnız ${availableQuantity} ədəd mövcuddur`,
+        status: 'error',
+        duration: 3000,
+      });
+      return;
+    }
+
+    if (sourceWarehouseId === targetWarehouseId) {
+      toast({
+        title: 'Xəta',
+        description: 'Mənbə və hədəf anbar eyni ola bilməz',
+        status: 'error',
+        duration: 3000,
+      });
+      return;
+    }
+
+    try {
+      const payload = {
+        movementType: 'TRANSFER',
+        sourceWarehouseId: Number(sourceWarehouseId),
+        targetWarehouseId: Number(targetWarehouseId),
+        items: [{
+          productId: transferProductId,
+          quantity: Number(transferQuantity)
+        }],
+        notes: `Məhsul transferi: ${transferQuantity} ədəd`
+      };
+
+      await stockMovementService.create(payload);
+      
+      toast({
+        title: 'Uğurlu! ✅',
+        description: `${transferQuantity} ədəd məhsul uğurla transfer edildi`,
+        status: 'success',
+        duration: 3000,
+      });
+
+      closeTransferModal();
+      // Stock məlumatlarını yenilə
+      if (transferProductId) {
+        await loadProductStocks(transferProductId);
+      }
+    } catch (error) {
+      console.error('Transfer xətası:', error);
+      toast({
+        title: 'Xəta',
+        description: error.response?.data?.message || 'Transfer zamanı xəta baş verdi',
+        status: 'error',
+        duration: 4000,
+      });
+    }
+  };
+
+  const getTotalStock = (productId) => {
+    const stocks = productStocks[productId] || [];
+    return stocks.reduce((total, stock) => total + (stock.quantity || 0), 0);
+  };
+
+  const getAvailableStock = (productId) => {
+    const stocks = productStocks[productId] || [];
+    return stocks.reduce((total, stock) => total + (stock.availableQuantity || stock.quantity || 0), 0);
+  };
+
+  const getReservedStock = (productId) => {
+    const stocks = productStocks[productId] || [];
+    return stocks.reduce((total, stock) => total + (Number(stock.reservedQuantity) || 0), 0);
+  };
+
   const handleSaveProduct = async () => {
     if (!code.trim() || !name.trim() || !selectedCategoryId || !selectedBrandId || !unit) {
       toast({
@@ -229,14 +393,18 @@ const Products = () => {
     }
 
     try {
+      // Barcode-u təmizlə: boşluqları, tire və digər simvolları sil
+      const cleanedCode = code.trim().replace(/[\s\-_\.]/g, '');
+      const cleanedBarcode = cleanedCode; // Barcode kod kimi istifadə olunur
+      
       const payload = {
-        code: code.trim(),
+        code: cleanedCode,
         name: name.trim(),
         description: description?.trim() || null,
         categoryId: Number(selectedCategoryId),
         brandId: Number(selectedBrandId),
         unit,
-        mainBarcode: code.trim(),
+        mainBarcode: cleanedBarcode, // Təmizlənmiş barcode
         additionalBarcodes: [],
         initialWarehouseId: selectedWarehouseId ? Number(selectedWarehouseId) : null,
         initialQuantity:
@@ -329,18 +497,48 @@ const Products = () => {
                       <Th>Kateqoriya</Th>
                       <Th>Brend</Th>
                       <Th>Vahid</Th>
+                      <Th>Ümumi Stok</Th>
                       <Th>Status</Th>
                       <Th>Əməliyyatlar</Th>
                     </Tr>
                   </Thead>
                   <Tbody>
-                    {products.map((product) => (
-                      <Tr key={product.id}>
+                    {products.map((product) => {
+                      const totalStock = getTotalStock(product.id);
+                      const stocks = productStocks[product.id] || [];
+                      const isExpanded = expandedProductId === product.id;
+                      
+                      return (
+                        <React.Fragment key={product.id}>
+                          <Tr>
                         <Td>{product.code}</Td>
                         <Td>{product.name}</Td>
                         <Td>{product.category?.name || '-'}</Td>
                         <Td>{product.brand?.name || '-'}</Td>
                         <Td>{product.unit}</Td>
+                            <Td>
+                              <HStack>
+                                <VStack align="flex-start" spacing={0}>
+                                  <Text fontWeight="bold" color={totalStock > 0 ? 'green.600' : 'gray.500'}>
+                                    {totalStock} {product.unit}
+                                  </Text>
+                                  {getReservedStock(product.id) > 0 && (
+                                    <Text fontSize="xs" color="orange.600">
+                                      (Hərəkətdə: {getReservedStock(product.id)} {product.unit})
+                                    </Text>
+                                  )}
+                                </VStack>
+                                {stocks.length > 0 && (
+                                  <Button
+                                    size="xs"
+                                    variant="ghost"
+                                    onClick={() => setExpandedProductId(isExpanded ? null : product.id)}
+                                  >
+                                    {isExpanded ? 'Gizlət' : 'Detallar'}
+                                  </Button>
+                                )}
+                              </HStack>
+                            </Td>
                         <Td>
                           <Badge
                             colorScheme={product.isActive ? 'green' : 'red'}
@@ -360,6 +558,16 @@ const Products = () => {
                                 onOpen();
                               }}
                             />
+                                {totalStock > 0 && (
+                                  <IconButton
+                                    icon={<FiArrowRight />}
+                                    size="sm"
+                                    colorScheme="purple"
+                                    aria-label="Transfer"
+                                    onClick={() => openTransferModal(product)}
+                                    title="Anbarlar arası transfer"
+                                  />
+                                )}
                             <IconButton
                               icon={<FiTrash2 />}
                               size="sm"
@@ -369,7 +577,42 @@ const Products = () => {
                           </HStack>
                         </Td>
                       </Tr>
-                    ))}
+                          {isExpanded && stocks.length > 0 && (
+                            <Tr bg="gray.50">
+                              <Td colSpan={8} py={4}>
+                                <Box pl={8}>
+                                  <Text fontWeight="semibold" mb={2}>Anbarlarda stok məlumatları:</Text>
+                                  <HStack spacing={4} flexWrap="wrap">
+                                    {stocks
+                                      .filter(stock => (stock.quantity || 0) > 0) // Yalnız quantity > 0 olan stock-ları göstər
+                                      .map((stock) => (
+                                        <Badge
+                                          key={stock.id || `${stock.warehouse?.id || stock.warehouseId}-${product.id}`}
+                                          colorScheme="blue"
+                                          p={2}
+                                          fontSize="sm"
+                                        >
+                                          {stock.warehouse?.name || stock.warehouseName || 'Naməlum anbar'}: {stock.quantity || 0} {product.unit}
+                                          {stock.reservedQuantity && Number(stock.reservedQuantity) > 0 && (
+                                            <Text as="span" fontSize="xs" color="orange.600" ml={2}>
+                                              (Hərəkətdə: {stock.reservedQuantity} {product.unit})
+                                            </Text>
+                                          )}
+                                        </Badge>
+                                      ))}
+                                    {stocks.filter(stock => (stock.quantity || 0) > 0).length === 0 && (
+                                      <Text color="gray.500" fontSize="sm">
+                                        Bu məhsul üçün anbarlarda stok məlumatı yoxdur
+                                      </Text>
+                                    )}
+                                  </HStack>
+                                </Box>
+                              </Td>
+                            </Tr>
+                          )}
+                        </React.Fragment>
+                      );
+                    })}
                   </Tbody>
                 </Table>
               </TableContainer>
@@ -410,109 +653,130 @@ const Products = () => {
                 />
               </FormControl>
               <HStack mb={4} align="flex-start">
-                <FormControl isRequired>
+                <FormControl isRequired flex={1}>
                   <FormLabel>Kateqoriya</FormLabel>
-                  {categories.length === 0 ? (
-                    <Box>
+                  <Select
+                    placeholder="Kateqoriya seçin"
+                    value={selectedCategoryId}
+                    onChange={(e) => setSelectedCategoryId(e.target.value)}
+                  >
+                    {categories.map((category) => (
+                      <option key={category.id} value={category.id}>
+                        {category.name} ({category.code})
+                      </option>
+                    ))}
+                  </Select>
+                  {categories.length === 0 && (
+                    <Box mt={2}>
                       <Text fontSize="sm" color="orange.500" mb={2}>
-                        Kateqoriya yoxdur. Zəhmət olmasa əvvəlcə kateqoriya yaradın.
+                        Kateqoriya yoxdur.
                       </Text>
                       <Button
                         size="sm"
                         colorScheme="orange"
                         onClick={() => {
+                          window.open('/categories', '_blank');
                           toast({
                             title: 'Məlumat',
-                            description: 'Kateqoriya yaratma funksiyası tezliklə əlavə ediləcək',
+                            description: 'Kateqoriya səhifəsi yeni pəncərədə açıldı',
                             status: 'info',
                             duration: 3000,
                           });
                         }}
                       >
-                        Kateqoriya Yarat
+                        Yeni Kateqoriya Yarat
                       </Button>
                     </Box>
-                  ) : (
-                    <>
-                      <Select
-                        placeholder="Kateqoriya seçin"
-                        value={selectedCategoryId}
-                        onChange={(e) => setSelectedCategoryId(e.target.value)}
-                      >
-                        {categories.map((category) => (
-                          <option key={category.id} value={category.id}>
-                            {category.name} ({category.code})
-                          </option>
-                        ))}
-                      </Select>
-                      <Input
-                        mt={2}
-                        size="sm"
-                        placeholder="Kateqoriya axtar..."
-                        value={categorySearchQuery}
-                        onChange={(e) => handleCategorySearch(e.target.value)}
-                      />
-                    </>
+                  )}
+                  {categories.length > 0 && (
+                    <Input
+                      mt={2}
+                      size="sm"
+                      placeholder="Kateqoriya axtar..."
+                      value={categorySearchQuery}
+                      onChange={(e) => handleCategorySearch(e.target.value)}
+                    />
                   )}
                 </FormControl>
-                <FormControl isRequired>
+                <FormControl isRequired flex={1}>
                   <FormLabel>Brend</FormLabel>
-                  {brands.length === 0 ? (
-                    <Box>
+                  <Select
+                    placeholder="Brend seçin"
+                    value={selectedBrandId}
+                    onChange={(e) => setSelectedBrandId(e.target.value)}
+                  >
+                    {brands.map((brand) => (
+                      <option key={brand.id} value={brand.id}>
+                        {brand.name} ({brand.code})
+                      </option>
+                    ))}
+                  </Select>
+                  {brands.length === 0 && (
+                    <Box mt={2}>
                       <Text fontSize="sm" color="orange.500" mb={2}>
-                        Brend yoxdur. Zəhmət olmasa əvvəlcə brend yaradın.
+                        Brend yoxdur.
                       </Text>
                       <Button
                         size="sm"
                         colorScheme="orange"
                         onClick={() => {
+                          window.open('/brands', '_blank');
                           toast({
                             title: 'Məlumat',
-                            description: 'Brend yaratma funksiyası tezliklə əlavə ediləcək',
+                            description: 'Brend səhifəsi yeni pəncərədə açıldı',
                             status: 'info',
                             duration: 3000,
                           });
                         }}
                       >
-                        Brend Yarat
+                        Yeni Brend Yarat
                       </Button>
                     </Box>
-                  ) : (
-                    <>
-                      <Select
-                        placeholder="Brend seçin"
-                        value={selectedBrandId}
-                        onChange={(e) => setSelectedBrandId(e.target.value)}
-                      >
-                        {brands.map((brand) => (
-                          <option key={brand.id} value={brand.id}>
-                            {brand.name} ({brand.code})
-                          </option>
-                        ))}
-                      </Select>
-                      <Input
-                        mt={2}
-                        size="sm"
-                        placeholder="Brend axtar..."
-                        value={brandSearchQuery}
-                        onChange={(e) => handleBrandSearch(e.target.value)}
-                      />
-                    </>
+                  )}
+                  {brands.length > 0 && (
+                    <Input
+                      mt={2}
+                      size="sm"
+                      placeholder="Brend axtar..."
+                      value={brandSearchQuery}
+                      onChange={(e) => handleBrandSearch(e.target.value)}
+                    />
                   )}
                 </FormControl>
               </HStack>
-              <FormControl mb={4} isRequired>
-                <FormLabel>Vahid</FormLabel>
-                <Select
-                  value={unit}
-                  onChange={(e) => setUnit(e.target.value)}
-                >
-                  <option value="ədəd">Ədəd</option>
-                  <option value="kq">Kiloqram</option>
-                  <option value="litr">Litr</option>
-                  <option value="metr">Metr</option>
-                </Select>
-              </FormControl>
+              <HStack mb={4} align="flex-start">
+                <FormControl isRequired flex={1}>
+                  <FormLabel>Vahid</FormLabel>
+                  <Select
+                    value={unit}
+                    onChange={(e) => {
+                      setUnit(e.target.value);
+                      setUnitQuantity('');
+                    }}
+                  >
+                    <option value="ədəd">Ədəd</option>
+                    <option value="kq">Kiloqram</option>
+                    <option value="litr">Litr</option>
+                    <option value="metr">Metr</option>
+                  </Select>
+                </FormControl>
+                {unit && (
+                  <FormControl flex={1}>
+                    <FormLabel>Miqdar ({unit})</FormLabel>
+                    <Input
+                      type="number"
+                      step="0.001"
+                      placeholder={`Neçə ${unit}?`}
+                      value={unitQuantity}
+                      onChange={(e) => setUnitQuantity(e.target.value)}
+                      min="0"
+                    />
+                    <Text fontSize="xs" color="gray.500" mt={1}>
+                      Məhsulun bu vahid üçün default miqdarı
+                    </Text>
+                  </FormControl>
+                )}
+              </HStack>
 
               {!selectedProduct && warehouses.length > 0 && (
                 <>
@@ -564,6 +828,129 @@ const Products = () => {
               </Button>
               <Button colorScheme="blue" onClick={handleSaveProduct}>
                 Yadda saxla
+              </Button>
+            </HStack>
+          </ModalContent>
+        </Modal>
+
+        {/* Stock Transfer Modal */}
+        <Modal isOpen={isTransferOpen} onClose={closeTransferModal} size="lg">
+          <ModalOverlay />
+          <ModalContent>
+            <ModalHeader>Məhsul Transferi</ModalHeader>
+            <ModalCloseButton />
+            <ModalBody pb={6}>
+              {transferProductId && (
+                <>
+                  <Box mb={4} p={3} bg="blue.50" borderRadius="md">
+                    <Text fontSize="sm" fontWeight="semibold" mb={1}>
+                      Məhsul: {products.find(p => p.id === transferProductId)?.name}
+                    </Text>
+                    <Text fontSize="xs" color="gray.600">
+                      Kod: {products.find(p => p.id === transferProductId)?.code}
+                    </Text>
+                  </Box>
+
+                  <FormControl mb={4} isRequired>
+                    <FormLabel>Mənbə Anbar</FormLabel>
+                    <Select
+                      placeholder="Mənbə anbarı seçin"
+                      value={sourceWarehouseId}
+                      onChange={(e) => handleSourceWarehouseChange(e.target.value)}
+                    >
+                      {warehouses.map((warehouse) => {
+                        const stocks = productStocks[transferProductId] || [];
+                        const stock = stocks.find(s => s.warehouse?.id === warehouse.id || s.warehouseId === warehouse.id);
+                        const qty = stock ? (stock.availableQuantity || stock.quantity || 0) : 0;
+                        if (qty > 0) {
+                          return (
+                            <option key={warehouse.id} value={warehouse.id}>
+                              {warehouse.name} ({warehouse.code}) - Mövcud: {qty} {products.find(p => p.id === transferProductId)?.unit}
+                            </option>
+                          );
+                        }
+                        return null;
+                      })}
+                    </Select>
+                  </FormControl>
+
+                  {sourceWarehouseId && (
+                    <Box mb={4} p={2} bg="green.50" borderRadius="md">
+                      <Text fontSize="sm" color="green.700">
+                        Mənbə anbarda mövcud: <strong>{availableQuantity} {products.find(p => p.id === transferProductId)?.unit}</strong>
+                      </Text>
+                    </Box>
+                  )}
+
+                  <FormControl mb={4} isRequired>
+                    <FormLabel>Hədəf Anbar</FormLabel>
+                    <Select
+                      placeholder="Hədəf anbarı seçin"
+                      value={targetWarehouseId}
+                      onChange={(e) => setTargetWarehouseId(e.target.value)}
+                    >
+                      {warehouses
+                        .filter(w => w.id !== Number(sourceWarehouseId))
+                        .map((warehouse) => (
+                          <option key={warehouse.id} value={warehouse.id}>
+                            {warehouse.name} ({warehouse.code})
+                          </option>
+                        ))}
+                    </Select>
+                  </FormControl>
+
+                  <FormControl mb={4} isRequired>
+                    <FormLabel>Transfer Miqdarı</FormLabel>
+                    <Input
+                      type="number"
+                      step="0.001"
+                      min="0"
+                      max={availableQuantity}
+                      placeholder="Miqdar daxil edin"
+                      value={transferQuantity}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (val === '' || (Number(val) >= 0 && Number(val) <= availableQuantity)) {
+                          setTransferQuantity(val);
+                        }
+                      }}
+                    />
+                    <Text fontSize="xs" color="gray.500" mt={1}>
+                      Maksimum: {availableQuantity} {products.find(p => p.id === transferProductId)?.unit}
+                    </Text>
+                  </FormControl>
+
+                  {sourceWarehouseId && targetWarehouseId && transferQuantity && Number(transferQuantity) > 0 && (
+                    <Box mb={4} p={3} bg="purple.50" borderRadius="md">
+                      <Text fontSize="sm" fontWeight="semibold" mb={1}>
+                        Transfer Xülasəsi:
+                      </Text>
+                      <Text fontSize="sm">
+                        {transferQuantity} {products.find(p => p.id === transferProductId)?.unit} məhsul
+                        <br />
+                        <strong>{warehouses.find(w => w.id === Number(sourceWarehouseId))?.name}</strong> → 
+                        <strong> {warehouses.find(w => w.id === Number(targetWarehouseId))?.name}</strong>
+                      </Text>
+                      {Number(transferQuantity) <= availableQuantity && (
+                        <Text fontSize="xs" color="green.600" mt={1}>
+                          Mənbə anbarda qalacaq: {availableQuantity - Number(transferQuantity)} {products.find(p => p.id === transferProductId)?.unit}
+                        </Text>
+                      )}
+                    </Box>
+                  )}
+                </>
+              )}
+            </ModalBody>
+            <HStack justify="flex-end" p={4} borderTop="1px" borderColor="gray.100">
+              <Button variant="ghost" mr={2} onClick={closeTransferModal}>
+                Ləğv et
+              </Button>
+              <Button
+                colorScheme="purple"
+                onClick={handleTransfer}
+                isDisabled={!sourceWarehouseId || !targetWarehouseId || !transferQuantity || Number(transferQuantity) <= 0}
+              >
+                Transfer Et
               </Button>
             </HStack>
           </ModalContent>

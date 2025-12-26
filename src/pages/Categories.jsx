@@ -107,20 +107,34 @@ const Categories = () => {
   };
 
   const handleSearch = async () => {
-    if (searchQuery.trim()) {
+    if (!searchQuery.trim()) {
+      loadCategories();
+      return;
+    }
+    
+    setLoading(true);
       try {
-        const response = await categoryService.search(searchQuery);
+      const response = await categoryService.search(searchQuery.trim());
         setCategories(response.data || []);
-      } catch (error) {
+      if (response.data && response.data.length === 0) {
         toast({
+          title: 'Nəticə tapılmadı',
+          description: `"${searchQuery}" üçün heç bir kateqoriya tapılmadı`,
+          status: 'info',
+          duration: 2000,
+        });
+      }
+    } catch (error) {
+      console.error('Axtarış xətası:', error);
+      toast({
           title: 'Xəta',
-          description: 'Axtarış zamanı xəta baş verdi',
+        description: error.response?.data?.message || 'Axtarış zamanı xəta baş verdi',
           status: 'error',
           duration: 3000,
         });
-      }
-    } else {
-      loadCategories();
+      setCategories([]);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -135,10 +149,21 @@ const Categories = () => {
   };
 
   const handleSaveCategory = async () => {
-    if (!code.trim() || !name.trim()) {
+    // Validation
+    if (!selectedCategory && !code.trim()) {
       toast({
         title: 'Xəta',
-        description: 'Kod və Ad mütləqdir',
+        description: 'Kod mütləqdir',
+        status: 'error',
+        duration: 3000,
+      });
+      return;
+    }
+
+    if (!name.trim()) {
+      toast({
+        title: 'Xəta',
+        description: 'Ad mütləqdir',
         status: 'error',
         duration: 3000,
       });
@@ -162,7 +187,7 @@ const Categories = () => {
         const payload = {
           name: name.trim(),
           description: description?.trim() || null,
-          parentId: parentId ? Number(parentId) : null,
+          parentId: parentId && parentId !== '' ? Number(parentId) : null,
           isActive,
         };
         await categoryService.update(selectedCategory.id, payload);
@@ -175,10 +200,10 @@ const Categories = () => {
       } else {
         // Create
         const payload = {
-          code: code.trim(),
+          code: code.trim().toUpperCase(),
           name: name.trim(),
           description: description?.trim() || null,
-          parentId: parentId ? Number(parentId) : null,
+          parentId: parentId && parentId !== '' ? Number(parentId) : null,
           isActive,
         };
         await categoryService.create(payload);
@@ -192,13 +217,20 @@ const Categories = () => {
 
       closeModal();
       await loadCategories();
+      // Clear search if active
+      if (searchQuery) {
+        setSearchQuery('');
+      }
     } catch (error) {
+      console.error('Kateqoriya yadda saxlanarkən xəta:', error);
+      const errorMessage = error.response?.data?.message || 
+                          error.response?.data?.errors || 
+                          'Kateqoriya yadda saxlanarkən xəta baş verdi';
       toast({
         title: 'Xəta',
-        description:
-          error.response?.data?.message || 'Kateqoriya yadda saxlanarkən xəta baş verdi',
+        description: typeof errorMessage === 'string' ? errorMessage : JSON.stringify(errorMessage),
         status: 'error',
-        duration: 4000,
+        duration: 5000,
       });
     }
   };
@@ -238,23 +270,44 @@ const Categories = () => {
   return (
     <MainLayout>
       <Box>
-        <HStack justify="space-between" mb={6}>
+        {/* Header with Search and Add Button */}
+        <Box mb={6}>
+          <HStack justify="space-between" align="center" mb={4}>
           <Heading size="lg">Kateqoriyalar</Heading>
-          <HStack>
-            <InputGroup maxW="300px">
-              <InputLeftElement pointerEvents="none">
+          </HStack>
+          <HStack spacing={3} mb={4}>
+            <InputGroup maxW="400px">
+              <InputLeftElement pointerEvents="none" color="gray.400">
                 <FiSearch />
               </InputLeftElement>
               <Input
-                placeholder="Kateqoriya axtar..."
+                placeholder="Q Kateqoriya axtar..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                onKeyPress={(e) => e.key === 'Enter' && handleSearch()}
+                onKeyPress={(e) => {
+                  if (e.key === 'Enter') {
+                    handleSearch();
+                  }
+                }}
+                bg="white"
               />
             </InputGroup>
+            {searchQuery && (
+              <Button
+                size="md"
+                variant="ghost"
+                onClick={() => {
+                  setSearchQuery('');
+                  loadCategories();
+                }}
+              >
+                Təmizlə
+              </Button>
+            )}
             <Button
               leftIcon={<FiPlus />}
               colorScheme="blue"
+              size="md"
               onClick={() => {
                 setSelectedCategory(null);
                 onOpen();
@@ -263,7 +316,7 @@ const Categories = () => {
               Yeni Kateqoriya
             </Button>
           </HStack>
-        </HStack>
+        </Box>
 
         <Card>
           <CardBody>
@@ -349,7 +402,7 @@ const Categories = () => {
         </Card>
 
         {/* Create/Edit Modal */}
-        <Modal isOpen={isOpen} onClose={closeModal} size="lg">
+        <Modal isOpen={isOpen} onClose={closeModal} size="xl">
           <ModalOverlay />
           <ModalContent>
             <ModalHeader>
@@ -359,69 +412,97 @@ const Categories = () => {
             <ModalBody pb={6}>
               {!selectedCategory && (
                 <FormControl mb={4} isRequired>
-                  <FormLabel>Kod</FormLabel>
+                  <FormLabel>Kod *</FormLabel>
                   <Input
                     value={code}
-                    onChange={(e) => setCode(e.target.value)}
-                    placeholder="Kateqoriya kodu"
+                    onChange={(e) => setCode(e.target.value.toUpperCase())}
+                    placeholder="Məs: ELEC, PHON"
                     isDisabled={!!selectedCategory}
+                    maxLength={50}
                   />
+                  <Text fontSize="xs" color="gray.500" mt={1}>
+                    Unikal kateqoriya kodu (maksimum 50 simvol)
+                  </Text>
                 </FormControl>
               )}
               <FormControl mb={4} isRequired>
-                <FormLabel>Ad</FormLabel>
+                <FormLabel>Ad *</FormLabel>
                 <Input
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="Kateqoriya adı"
+                  placeholder="Məs: Electronics, Phones"
+                  maxLength={200}
                 />
+                <Text fontSize="xs" color="gray.500" mt={1}>
+                  Kateqoriya adı (maksimum 200 simvol)
+                </Text>
               </FormControl>
               <FormControl mb={4}>
                 <FormLabel>Təsvir</FormLabel>
                 <Textarea
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Təsvir"
+                  placeholder="Kateqoriya haqqında ətraflı məlumat..."
+                  rows={3}
+                  maxLength={500}
                 />
+                <Text fontSize="xs" color="gray.500" mt={1}>
+                  {description.length}/500 simvol
+                </Text>
               </FormControl>
               <FormControl mb={4}>
-                <FormLabel>Ana Kateqoriya (İstəyə bağlı)</FormLabel>
+                <FormLabel>Ana Kateqoriya</FormLabel>
                 <Select
-                  placeholder="Ana kateqoriya seçin (boş buraxa bilərsiniz)"
+                  placeholder="Ana kateqoriya seçin (istəyə bağlı)"
                   value={parentId}
                   onChange={(e) => setParentId(e.target.value)}
+                  bg="white"
                 >
-                  {availableParentCategories.map((category) => (
+                  <option value="">Əsas kateqoriya (ana kateqoriya yoxdur)</option>
+                  {availableParentCategories.length > 0 ? (
+                    availableParentCategories.map((category) => (
                     <option key={category.id} value={category.id}>
                       {category.name} ({category.code})
                     </option>
-                  ))}
+                    ))
+                  ) : (
+                    <option disabled>Heç bir kateqoriya yoxdur</option>
+                  )}
                 </Select>
                 <Text fontSize="xs" color="gray.500" mt={1}>
-                  Əgər boş buraxarsanız, bu əsas kateqoriya olacaq
+                  Əgər boş buraxarsanız, bu əsas (root) kateqoriya olacaq
                 </Text>
               </FormControl>
               <FormControl mb={4}>
                 <FormLabel>Status</FormLabel>
                 <HStack>
-                  <Badge colorScheme={isActive ? 'green' : 'red'} p={2}>
-                    {isActive ? 'Aktiv' : 'Qeyri-aktiv'}
+                  <Badge 
+                    colorScheme={isActive ? 'green' : 'red'} 
+                    p={2}
+                    fontSize="sm"
+                  >
+                    {isActive ? 'AKTIV' : 'QEYRI-AKTIV'}
                   </Badge>
                   <Button
                     size="sm"
                     onClick={() => setIsActive(!isActive)}
-                    colorScheme={isActive ? 'green' : 'gray'}
+                    colorScheme={isActive ? 'red' : 'green'}
+                    variant="outline"
                   >
                     {isActive ? 'Deaktivləşdir' : 'Aktivləşdir'}
                   </Button>
                 </HStack>
               </FormControl>
             </ModalBody>
-            <HStack justify="flex-end" p={4} borderTop="1px" borderColor="gray.100">
+            <HStack justify="flex-end" p={4} borderTop="1px" borderColor="gray.200">
               <Button variant="ghost" mr={2} onClick={closeModal}>
                 Ləğv et
               </Button>
-              <Button colorScheme="blue" onClick={handleSaveCategory}>
+              <Button 
+                colorScheme="blue" 
+                onClick={handleSaveCategory}
+                isLoading={false}
+              >
                 Yadda saxla
               </Button>
             </HStack>

@@ -27,6 +27,9 @@ import {
   Input,
   Select,
   useToast,
+  Text,
+  Spinner,
+  Center,
 } from '@chakra-ui/react';
 import { FiPlus, FiEdit, FiTrash2 } from 'react-icons/fi';
 import MainLayout from '../components/layout/MainLayout';
@@ -44,32 +47,23 @@ const Discounts = () => {
   }, []);
 
   const loadDiscounts = async () => {
+    setLoading(true);
     try {
-      // const response = await discountService.getAll();
-      // setDiscounts(response.data);
-      // Mock data
-      setDiscounts([
-        {
-          id: 1,
-          code: 'SUMMER2024',
-          name: 'Yay Endirimi',
-          discountType: 'PERCENTAGE',
-          discountValue: 15,
-          startDate: '2024-06-01',
-          endDate: '2024-08-31',
-          isActive: true,
-          usageCount: 45,
-          usageLimit: 100,
-        },
-      ]);
-      setLoading(false);
+      const response = await discountService.getAll();
+      setDiscounts(response.data || []);
     } catch (error) {
+      console.error('Endirimlər yüklənərkən xəta:', error);
+      setDiscounts([]);
+      // 404 xətası zamanı toast göstərmə (məlumat yoxdur, xəta deyil)
+      if (error.response?.status !== 404) {
       toast({
         title: 'Xəta',
-        description: 'Endirimlər yüklənərkən xəta baş verdi',
+        description: error.response?.data?.message || 'Endirimlər yüklənərkən xəta baş verdi',
         status: 'error',
         duration: 3000,
       });
+      }
+    } finally {
       setLoading(false);
     }
   };
@@ -93,6 +87,27 @@ const Discounts = () => {
 
         <Card>
           <CardBody>
+            {loading ? (
+              <Center py={8}>
+                <Spinner size="xl" color="blue.500" />
+              </Center>
+            ) : discounts.length === 0 ? (
+              <Box textAlign="center" py={8}>
+                <Text fontSize="lg" color="gray.500" mb={4}>
+                  Endirim məlumatı tapılmadı
+                </Text>
+                <Button
+                  leftIcon={<FiPlus />}
+                  colorScheme="blue"
+                  onClick={() => {
+                    setSelectedDiscount(null);
+                    onOpen();
+                  }}
+                >
+                  İlk Endirimi Əlavə Et
+                </Button>
+              </Box>
+            ) : (
             <TableContainer>
               <Table variant="simple">
                 <Thead>
@@ -109,57 +124,87 @@ const Discounts = () => {
                   </Tr>
                 </Thead>
                 <Tbody>
-                  {discounts.map((discount) => (
-                    <Tr key={discount.id}>
-                      <Td>{discount.code}</Td>
-                      <Td>{discount.name}</Td>
-                      <Td>
-                        <Badge>
-                          {discount.discountType === 'PERCENTAGE' ? 'Faiz' : 'Məbləğ'}
-                        </Badge>
-                      </Td>
-                      <Td>
-                        {discount.discountType === 'PERCENTAGE'
-                          ? `${discount.discountValue}%`
-                          : `${discount.discountValue} AZN`}
-                      </Td>
-                      <Td>{new Date(discount.startDate).toLocaleDateString('az-AZ')}</Td>
-                      <Td>{new Date(discount.endDate).toLocaleDateString('az-AZ')}</Td>
-                      <Td>
-                        {discount.usageCount} / {discount.usageLimit || '∞'}
-                      </Td>
-                      <Td>
-                        <Badge
-                          colorScheme={discount.isActive ? 'green' : 'red'}
-                        >
-                          {discount.isActive ? 'Aktiv' : 'Qeyri-aktiv'}
-                        </Badge>
-                      </Td>
-                      <Td>
-                        <HStack spacing={2}>
-                          <IconButton
-                            icon={<FiEdit />}
-                            size="sm"
-                            colorScheme="blue"
-                            aria-label="Düzəlt"
-                            onClick={() => {
-                              setSelectedDiscount(discount);
-                              onOpen();
-                            }}
-                          />
-                          <IconButton
-                            icon={<FiTrash2 />}
-                            size="sm"
-                            colorScheme="red"
-                            aria-label="Sil"
-                          />
-                        </HStack>
-                      </Td>
-                    </Tr>
-                  ))}
+                    {discounts.map((discount) => (
+                      <Tr key={discount.id}>
+                        <Td>{discount.code}</Td>
+                        <Td>{discount.name || discount.description}</Td>
+                        <Td>
+                          <Badge>
+                            {discount.discountType === 'PERCENTAGE' || discount.type === 'PERCENTAGE' ? 'Faiz' : 'Məbləğ'}
+                          </Badge>
+                        </Td>
+                        <Td>
+                          {(discount.discountType === 'PERCENTAGE' || discount.type === 'PERCENTAGE')
+                            ? `${discount.discountValue || discount.value || 0}%`
+                            : `${discount.discountValue || discount.value || 0} AZN`}
+                        </Td>
+                        <Td>
+                          {discount.startDate
+                            ? new Date(discount.startDate).toLocaleDateString('az-AZ')
+                            : '-'}
+                        </Td>
+                        <Td>
+                          {discount.endDate
+                            ? new Date(discount.endDate).toLocaleDateString('az-AZ')
+                            : '-'}
+                        </Td>
+                        <Td>
+                          {discount.usageCount || 0} / {discount.usageLimit || discount.maxUsage || '∞'}
+                        </Td>
+                        <Td>
+                          <Badge
+                            colorScheme={discount.isActive !== false ? 'green' : 'red'}
+                          >
+                            {discount.isActive !== false ? 'Aktiv' : 'Qeyri-aktiv'}
+                          </Badge>
+                        </Td>
+                        <Td>
+                          <HStack spacing={2}>
+                            <IconButton
+                              icon={<FiEdit />}
+                              size="sm"
+                              colorScheme="blue"
+                              aria-label="Düzəlt"
+                              onClick={() => {
+                                setSelectedDiscount(discount);
+                                onOpen();
+                              }}
+                            />
+                            <IconButton
+                              icon={<FiTrash2 />}
+                              size="sm"
+                              colorScheme="red"
+                              aria-label="Sil"
+                              onClick={async () => {
+                                if (window.confirm('Bu endirimi silmək istədiyinizə əminsiniz?')) {
+                                  try {
+                                    await discountService.delete(discount.id);
+                                    toast({
+                                      title: 'Uğurlu',
+                                      description: 'Endirim silindi',
+                                      status: 'success',
+                                      duration: 3000,
+                                    });
+                                    loadDiscounts();
+                                  } catch (error) {
+                                    toast({
+                                      title: 'Xəta',
+                                      description: 'Endirim silinərkən xəta baş verdi',
+                                      status: 'error',
+                                      duration: 3000,
+                                    });
+                                  }
+                                }
+                              }}
+                            />
+                          </HStack>
+                        </Td>
+                      </Tr>
+                    ))}
                 </Tbody>
               </Table>
             </TableContainer>
+            )}
           </CardBody>
         </Card>
 

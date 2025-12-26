@@ -12,6 +12,9 @@ const BarcodeScanner = ({ onScanSuccess, onClose, isOpen }) => {
   useEffect(() => {
     if (isOpen && scannerRef.current && !html5QrcodeScannerRef.current) {
       startScanner();
+    } else if (!isOpen) {
+      // Modal bağlananda scanner-i dayandır
+      stopScanner();
     }
 
     return () => {
@@ -90,11 +93,27 @@ const BarcodeScanner = ({ onScanSuccess, onClose, isOpen }) => {
   const stopScanner = async () => {
     if (html5QrcodeScannerRef.current) {
       try {
-        await html5QrcodeScannerRef.current.stop();
-        html5QrcodeScannerRef.current.clear();
+        // Scanner-in işləyib-işləmədiyini yoxla
+        const scanner = html5QrcodeScannerRef.current;
+        // Scanner-i təhlükəsiz şəkildə dayandır
+        try {
+          await scanner.stop();
+        } catch (stopError) {
+          // Scanner artıq dayandırılıbsa, ignore et
+          if (!stopError.message?.includes('not running') && !stopError.message?.includes('paused')) {
+            console.warn('Scanner dayandırma xətası:', stopError);
+          }
+        }
+        try {
+          scanner.clear();
+        } catch (clearError) {
+          // Clear xətasını ignore et
+          console.warn('Scanner clear xətası:', clearError);
+        }
         html5QrcodeScannerRef.current = null;
       } catch (error) {
-        console.error('Scanner dayandırma xətası:', error);
+        // Ümumi xəta - ignore et
+        console.warn('Scanner dayandırma xətası:', error);
       }
       setIsScanning(false);
     }
@@ -102,8 +121,10 @@ const BarcodeScanner = ({ onScanSuccess, onClose, isOpen }) => {
 
   const handleScanSuccess = (barcode) => {
     stopScanner();
-    if (onScanSuccess) {
-      onScanSuccess(barcode);
+    if (onScanSuccess && barcode) {
+      // Barcode-u təmizlə: boşluqları sil və trim et
+      const cleanedBarcode = barcode.replace(/\s+/g, '').trim();
+      onScanSuccess(cleanedBarcode);
     }
   };
 

@@ -22,6 +22,7 @@ import {
 import { FiSearch, FiAlertTriangle } from 'react-icons/fi';
 import MainLayout from '../components/layout/MainLayout';
 import { stockService } from '../services/stockService';
+import { warehouseService } from '../services/warehouseService';
 
 const Stocks = () => {
   const [stocks, setStocks] = useState([]);
@@ -31,38 +32,37 @@ const Stocks = () => {
   const toast = useToast();
 
   useEffect(() => {
+    loadWarehouses();
     loadStocks();
   }, [selectedWarehouse]);
 
+  const loadWarehouses = async () => {
+    try {
+      const response = await warehouseService.getAll();
+      setWarehouses(response.data || []);
+    } catch (error) {
+      console.error('Anbarlar yüklənərkən xəta:', error);
+    }
+  };
+
   const loadStocks = async () => {
     try {
-      // const response = selectedWarehouse
-      //   ? await stockService.getByWarehouse(selectedWarehouse)
-      //   : await stockService.getAll();
-      // setStocks(response.data);
-      // Mock data
-      setStocks([
-        {
-          id: 1,
-          product: { code: 'PRD-001', name: 'Məhsul 1' },
-          warehouse: { code: 'WH-001', name: 'Mərkəzi Anbar' },
-          quantity: 150,
-          availableQuantity: 120,
-          reservedQuantity: 30,
-          minStockLevel: 50,
-          maxStockLevel: 500,
-          location: 'A-1-2',
-        },
-      ]);
+      setLoading(true);
+      const response = selectedWarehouse
+        ? await stockService.getByWarehouse(selectedWarehouse)
+        : await stockService.getAll();
+      setStocks(response.data || []);
       setLoading(false);
     } catch (error) {
+      console.error('Stoklar yüklənərkən xəta:', error);
       toast({
         title: 'Xəta',
-        description: 'Stoklar yüklənərkən xəta baş verdi',
+        description: error.response?.data?.message || 'Stoklar yüklənərkən xəta baş verdi',
         status: 'error',
         duration: 3000,
       });
       setLoading(false);
+      setStocks([]);
     }
   };
 
@@ -108,32 +108,46 @@ const Stocks = () => {
                   </Tr>
                 </Thead>
                 <Tbody>
-                  {stocks.map((stock) => (
-                    <Tr key={stock.id}>
-                      <Td>
-                        <Box>
-                          <strong>{stock.product?.code}</strong>
-                          <br />
-                          <small>{stock.product?.name}</small>
-                        </Box>
-                      </Td>
-                      <Td>{stock.warehouse?.name}</Td>
-                      <Td>{stock.quantity}</Td>
-                      <Td>{stock.reservedQuantity}</Td>
-                      <Td>{stock.availableQuantity}</Td>
-                      <Td>{stock.minStockLevel}</Td>
-                      <Td>{stock.location}</Td>
-                      <Td>
-                        {isLowStock(stock) ? (
-                          <Badge colorScheme="red" leftIcon={<FiAlertTriangle />}>
-                            Aşağı Stok
-                          </Badge>
-                        ) : (
-                          <Badge colorScheme="green">Normal</Badge>
-                        )}
+                  {loading ? (
+                    <Tr>
+                      <Td colSpan={8} textAlign="center" py={8}>
+                        Yüklənir...
                       </Td>
                     </Tr>
-                  ))}
+                  ) : stocks.length === 0 ? (
+                    <Tr>
+                      <Td colSpan={8} textAlign="center" py={8}>
+                        Stok məlumatı tapılmadı
+                      </Td>
+                    </Tr>
+                  ) : (
+                    stocks.map((stock) => (
+                      <Tr key={stock.id}>
+                        <Td>
+                          <Box>
+                            <strong>{stock.product?.code || stock.productCode}</strong>
+                            <br />
+                            <small>{stock.product?.name || stock.productName}</small>
+                          </Box>
+                        </Td>
+                        <Td>{stock.warehouse?.name || stock.warehouseName}</Td>
+                        <Td>{stock.quantity || stock.currentQuantity || 0}</Td>
+                        <Td>{stock.reservedQuantity || 0}</Td>
+                        <Td>{stock.availableQuantity || stock.quantity || 0}</Td>
+                        <Td>{stock.minStockLevel || stock.minLevel || '-'}</Td>
+                        <Td>{stock.location || '-'}</Td>
+                        <Td>
+                          {isLowStock(stock) ? (
+                            <Badge colorScheme="red" leftIcon={<FiAlertTriangle />}>
+                              Aşağı Stok
+                            </Badge>
+                          ) : (
+                            <Badge colorScheme="green">Normal</Badge>
+                          )}
+                        </Td>
+                      </Tr>
+                    ))
+                  )}
                 </Tbody>
               </Table>
             </TableContainer>

@@ -1,26 +1,26 @@
-import { warehousesAPI } from '../config/axios';
+import { gatewayAPI } from '../config/axios';
 
-// Stock API calls
+// Stock API calls - Gateway vasitəsilə
 export const stockService = {
   // Get all stocks with filters
-  getAll: (params = {}) => warehousesAPI.get('/stocks', { params }),
+  getAll: (params = {}) => gatewayAPI.get('/api/1.1/stocks', { params }),
   
   // Get stock by ID
-  getById: (id) => warehousesAPI.get(`/stocks/${id}`),
+  getById: (id) => gatewayAPI.get(`/api/1.1/stocks/${id}`),
   
   // Get stocks by warehouse
-  getByWarehouse: (warehouseId) => warehousesAPI.get(`/stocks/warehouse/${warehouseId}`),
+  getByWarehouse: (warehouseId) => gatewayAPI.get(`/api/1.1/stocks/warehouse/${warehouseId}`),
   
   // Get stocks by product
-  getByProduct: (productId) => warehousesAPI.get(`/stocks/product/${productId}`),
+  getByProduct: (productId) => gatewayAPI.get(`/api/1.1/stocks/product/${productId}`),
   
   // Get low stock alerts
-  getLowStock: () => warehousesAPI.get('/stocks/low-stock'),
+  getLowStock: () => gatewayAPI.get('/api/1.1/stocks/low-stock'),
   
   // Update stock
-  update: (id, data) => warehousesAPI.put(`/stocks/${id}`, data),
+  update: (id, data) => gatewayAPI.put(`/api/1.1/stocks/${id}`, data),
   
   // Adjust stock quantity
   adjust: (id, quantity, notes) => 
-    warehousesAPI.post(`/stocks/${id}/adjust`, { quantity, notes }),
+    gatewayAPI.post(`/api/1.1/stocks/${id}/adjust`, { quantity, notes }),
 };

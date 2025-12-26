@@ -109,20 +109,34 @@ const Brands = () => {
   };
 
   const handleSearch = async () => {
-    if (searchQuery.trim()) {
+    if (!searchQuery.trim()) {
+      loadBrands();
+      return;
+    }
+    
+    setLoading(true);
       try {
-        const response = await brandService.search(searchQuery);
+      const response = await brandService.search(searchQuery.trim());
         setBrands(response.data || []);
-      } catch (error) {
+      if (response.data && response.data.length === 0) {
         toast({
+          title: 'Nəticə tapılmadı',
+          description: `"${searchQuery}" üçün heç bir brend tapılmadı`,
+          status: 'info',
+          duration: 2000,
+        });
+      }
+    } catch (error) {
+      console.error('Axtarış xətası:', error);
+      toast({
           title: 'Xəta',
-          description: 'Axtarış zamanı xəta baş verdi',
+        description: error.response?.data?.message || 'Axtarış zamanı xəta baş verdi',
           status: 'error',
           duration: 3000,
         });
-      }
-    } else {
-      loadBrands();
+      setBrands([]);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -180,13 +194,20 @@ const Brands = () => {
 
       closeModal();
       await loadBrands();
+      // Clear search if active
+      if (searchQuery) {
+        setSearchQuery('');
+      }
     } catch (error) {
+      console.error('Brend yadda saxlanarkən xəta:', error);
+      const errorMessage = error.response?.data?.message || 
+                          error.response?.data?.errors || 
+                          'Brend yadda saxlanarkən xəta baş verdi';
       toast({
         title: 'Xəta',
-        description:
-          error.response?.data?.message || 'Brend yadda saxlanarkən xəta baş verdi',
+        description: typeof errorMessage === 'string' ? errorMessage : JSON.stringify(errorMessage),
         status: 'error',
-        duration: 4000,
+        duration: 5000,
       });
     }
   };
@@ -221,23 +242,44 @@ const Brands = () => {
   return (
     <MainLayout>
       <Box>
-        <HStack justify="space-between" mb={6}>
+        {/* Header with Search and Add Button */}
+        <Box mb={6}>
+          <HStack justify="space-between" align="center" mb={4}>
           <Heading size="lg">Brendlər</Heading>
-          <HStack>
-            <InputGroup maxW="300px">
-              <InputLeftElement pointerEvents="none">
+          </HStack>
+          <HStack spacing={3} mb={4}>
+            <InputGroup maxW="400px">
+              <InputLeftElement pointerEvents="none" color="gray.400">
                 <FiSearch />
               </InputLeftElement>
               <Input
-                placeholder="Brend axtar..."
+                placeholder="Q Brend axtar..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                onKeyPress={(e) => e.key === 'Enter' && handleSearch()}
+                onKeyPress={(e) => {
+                  if (e.key === 'Enter') {
+                    handleSearch();
+                  }
+                }}
+                bg="white"
               />
             </InputGroup>
+            {searchQuery && (
+              <Button
+                size="md"
+                variant="ghost"
+                onClick={() => {
+                  setSearchQuery('');
+                  loadBrands();
+                }}
+              >
+                Təmizlə
+              </Button>
+            )}
             <Button
               leftIcon={<FiPlus />}
               colorScheme="blue"
+              size="md"
               onClick={() => {
                 setSelectedBrand(null);
                 onOpen();
@@ -246,7 +288,7 @@ const Brands = () => {
               Yeni Brend
             </Button>
           </HStack>
-        </HStack>
+        </Box>
 
         <Card>
           <CardBody>
