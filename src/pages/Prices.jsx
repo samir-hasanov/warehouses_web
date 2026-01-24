@@ -22,6 +22,7 @@ import {
   ModalContent,
   ModalHeader,
   ModalBody,
+  ModalFooter,
   ModalCloseButton,
   FormControl,
   FormLabel,
@@ -35,17 +36,43 @@ import { FiPlus, FiEdit } from 'react-icons/fi';
 import MainLayout from '../components/layout/MainLayout';
 import { priceService } from '../services/priceService';
 import { productService } from '../services/productService';
+import { warehouseService } from '../services/warehouseService';
+
+// Qiymət növlərinin Azərbaycan dilində tərcümələri
+const PRICE_TYPE_LABELS = {
+  'SELLING': 'Satış',
+  'COST': 'Maya',
+  'WHOLESALE': 'Topdan',
+  'RETAIL': 'Pərakəndə',
+};
 
 const Prices = () => {
   const [prices, setPrices] = useState([]);
   const [products, setProducts] = useState([]);
+  const [warehouses, setWarehouses] = useState([]);
   const [filterProduct, setFilterProduct] = useState('');
   const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
   const { isOpen, onOpen, onClose } = useDisclosure();
   const toast = useToast();
+  
+  // Form state - hər qiymət növü üçün ayrı sahə
+  const [formData, setFormData] = useState({
+    productId: '',
+    warehouseId: '',
+    costPrice: '', // Maya dəyəri
+    wholesalePrice: '', // Topdan satış dəyəri
+    retailPrice: '', // Pərakəndə satış dəyəri
+    currency: 'AZN',
+    validFrom: new Date().toISOString().slice(0, 16),
+    validTo: '',
+    isActive: true,
+    notes: '',
+  });
 
   useEffect(() => {
     loadProducts();
+    loadWarehouses();
     loadPrices();
   }, [filterProduct]);
 
@@ -55,6 +82,15 @@ const Prices = () => {
       setProducts(response.data || []);
     } catch (error) {
       console.error('Məhsullar yüklənərkən xəta:', error);
+    }
+  };
+
+  const loadWarehouses = async () => {
+    try {
+      const response = await warehouseService.getAll();
+      setWarehouses(response.data || []);
+    } catch (error) {
+      console.error('Anbarlar yüklənərkən xəta:', error);
     }
   };
 
@@ -80,6 +116,118 @@ const Prices = () => {
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleInputChange = (e) => {
+    const { name, value } = e.target;
+    setFormData(prev => ({
+      ...prev,
+      [name]: value === '' ? (name === 'warehouseId' ? '' : (name === 'validTo' ? '' : prev[name])) : value
+    }));
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    
+    // Ən azı bir qiymət dəyəri olmalıdır
+    if (!formData.productId || (!formData.costPrice && !formData.wholesalePrice && !formData.retailPrice)) {
+      toast({
+        title: 'Xəta',
+        description: 'Məhsul və ən azı bir qiymət dəyəri mütləqdir',
+        status: 'error',
+        duration: 3000,
+      });
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const baseData = {
+        productId: parseInt(formData.productId),
+        warehouseId: formData.warehouseId ? parseInt(formData.warehouseId) : null,
+        currency: formData.currency,
+        validFrom: formData.validFrom ? new Date(formData.validFrom).toISOString() : new Date().toISOString(),
+        validTo: formData.validTo ? new Date(formData.validTo).toISOString() : null,
+        isActive: formData.isActive,
+        notes: formData.notes || null,
+      };
+
+      const pricesToCreate = [];
+
+      // Maya dəyəri əlavə et
+      if (formData.costPrice && parseFloat(formData.costPrice) > 0) {
+        pricesToCreate.push({
+          ...baseData,
+          priceType: 'COST',
+          unitPrice: parseFloat(formData.costPrice),
+        });
+      }
+
+      // Topdan satış dəyəri əlavə et
+      if (formData.wholesalePrice && parseFloat(formData.wholesalePrice) > 0) {
+        pricesToCreate.push({
+          ...baseData,
+          priceType: 'WHOLESALE',
+          unitPrice: parseFloat(formData.wholesalePrice),
+        });
+      }
+
+      // Pərakəndə satış dəyəri əlavə et
+      if (formData.retailPrice && parseFloat(formData.retailPrice) > 0) {
+        pricesToCreate.push({
+          ...baseData,
+          priceType: 'RETAIL',
+          unitPrice: parseFloat(formData.retailPrice),
+        });
+      }
+
+      // Bütün qiymətləri yarad
+      const promises = pricesToCreate.map(priceData => priceService.create(priceData));
+      await Promise.all(promises);
+      
+      toast({
+        title: 'Uğurlu',
+        description: `${pricesToCreate.length} qiymət uğurla əlavə edildi`,
+        status: 'success',
+        duration: 3000,
+      });
+      
+      // Reset form
+      resetForm();
+      
+      onClose();
+      loadPrices();
+    } catch (error) {
+      console.error('Qiymət əlavə edilərkən xəta:', error);
+      toast({
+        title: 'Xəta',
+        description: error.response?.data?.message || 'Qiymət əlavə edilərkən xəta baş verdi',
+        status: 'error',
+        duration: 3000,
+      });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const resetForm = () => {
+    setFormData({
+      productId: '',
+      warehouseId: '',
+      costPrice: '',
+      wholesalePrice: '',
+      retailPrice: '',
+      currency: 'AZN',
+      validFrom: new Date().toISOString().slice(0, 16),
+      validTo: '',
+      isActive: true,
+      notes: '',
+    });
+  };
+
+  const handleModalClose = () => {
+    resetForm();
+    onClose();
   };
 
   return (
@@ -142,18 +290,31 @@ const Prices = () => {
                   </Tr>
                 </Thead>
                 <Tbody>
-                    {prices.map((price) => (
+                    {prices.map((price) => {
+                      const product = products.find(p => p.id === price.productId);
+                      return (
                       <Tr key={price.id}>
                         <Td>
                           <Box>
-                            <strong>{price.product?.code || price.productCode}</strong>
+                            <strong>{product ? `${product.code} - ${product.name}` : (price.product?.code || price.productCode || `ID: ${price.productId}`)}</strong>
+                            {product && (
+                              <>
                             <br />
-                            <small>{price.product?.name || price.productName}</small>
+                                <small>{product.name}</small>
+                              </>
+                            )}
                           </Box>
                         </Td>
                         <Td>{price.warehouse?.name || price.warehouseName || 'Bütün anbarlar'}</Td>
                         <Td>
-                          <Badge>{price.priceType || price.type}</Badge>
+                          <Badge colorScheme={
+                            price.priceType === 'COST' ? 'purple' :
+                            price.priceType === 'SELLING' ? 'blue' :
+                            price.priceType === 'WHOLESALE' ? 'green' :
+                            price.priceType === 'RETAIL' ? 'orange' : 'gray'
+                          }>
+                            {PRICE_TYPE_LABELS[price.priceType] || price.priceType || price.type}
+                          </Badge>
                         </Td>
                         <Td>{(price.unitPrice || price.price || 0).toFixed(2)}</Td>
                         <Td>{price.currency || 'AZN'}</Td>
@@ -181,7 +342,8 @@ const Prices = () => {
                           />
                         </Td>
                       </Tr>
-                    ))}
+                      );
+                    })}
                 </Tbody>
               </Table>
             </TableContainer>
@@ -189,15 +351,22 @@ const Prices = () => {
           </CardBody>
         </Card>
 
-        <Modal isOpen={isOpen} onClose={onClose} size="xl">
+        <Modal isOpen={isOpen} onClose={handleModalClose} size="xl">
           <ModalOverlay />
           <ModalContent>
+            <form onSubmit={handleSubmit}>
             <ModalHeader>Yeni Qiymət</ModalHeader>
             <ModalCloseButton />
             <ModalBody pb={6}>
-              <FormControl mb={4}>
+                <FormControl mb={4} isRequired>
                 <FormLabel>Məhsul</FormLabel>
-                <Select placeholder="Məhsul seçin">
+                  <Select 
+                    name="productId"
+                    value={formData.productId}
+                    onChange={handleInputChange}
+                    placeholder="Məhsul seçin"
+                    required
+                  >
                   {products.map((product) => (
                     <option key={product.id} value={product.id}>
                       {product.code} - {product.name}
@@ -205,20 +374,130 @@ const Prices = () => {
                   ))}
                 </Select>
               </FormControl>
+
+                <FormControl mb={4}>
+                  <FormLabel>Anbar (İstəyə bağlı)</FormLabel>
+                  <Select 
+                    name="warehouseId"
+                    value={formData.warehouseId}
+                    onChange={handleInputChange}
+                    placeholder="Bütün anbarlar üçün"
+                  >
+                    <option value="">Bütün anbarlar</option>
+                    {warehouses.map((warehouse) => (
+                      <option key={warehouse.id} value={warehouse.id}>
+                        {warehouse.name}
+                      </option>
+                    ))}
+                  </Select>
+                </FormControl>
+
+                <Box mb={4} p={4} bg="gray.50" borderRadius="md" border="1px" borderColor="gray.200">
+                  <Text fontWeight="bold" mb={3} fontSize="md">Qiymət Növləri</Text>
+                  
+                  <FormControl mb={4}>
+                    <FormLabel>
+                      Maya Dəyəri (COST) <Text as="span" color="gray.500" fontSize="sm">- Məhsulun maya dəyəri</Text>
+                    </FormLabel>
+                    <Input 
+                      type="number" 
+                      name="costPrice"
+                      value={formData.costPrice}
+                      onChange={handleInputChange}
+                      placeholder="0.00" 
+                      step="0.01"
+                      min="0"
+                    />
+                  </FormControl>
+
+                  <FormControl mb={4}>
+                    <FormLabel>
+                      Topdan Satış Dəyəri (WHOLESALE) <Text as="span" color="gray.500" fontSize="sm">- Topdan satış üçün</Text>
+                    </FormLabel>
+                    <Input 
+                      type="number" 
+                      name="wholesalePrice"
+                      value={formData.wholesalePrice}
+                      onChange={handleInputChange}
+                      placeholder="0.00" 
+                      step="0.01"
+                      min="0"
+                    />
+                  </FormControl>
+
+                  <FormControl mb={4}>
+                    <FormLabel>
+                      Pərakəndə Satış Dəyəri (RETAIL) <Text as="span" color="gray.500" fontSize="sm">- Pərakəndə satış üçün</Text>
+                    </FormLabel>
+                    <Input 
+                      type="number" 
+                      name="retailPrice"
+                      value={formData.retailPrice}
+                      onChange={handleInputChange}
+                      placeholder="0.00" 
+                      step="0.01"
+                      min="0"
+                    />
+                  </FormControl>
+
+                  <Text fontSize="sm" color="gray.600" fontStyle="italic">
+                    * Ən azı bir qiymət dəyəri daxil edilməlidir. Daxil edilən bütün qiymətlər yadda saxlanılacaq.
+                  </Text>
+                </Box>
+
               <FormControl mb={4}>
-                <FormLabel>Qiymət Növü</FormLabel>
-                <Select>
-                  <option value="SELLING">Satış</option>
-                  <option value="COST">Maya</option>
-                  <option value="WHOLESALE">Topdan</option>
-                  <option value="RETAIL">Pərakəndə</option>
+                  <FormLabel>Valyuta</FormLabel>
+                  <Select 
+                    name="currency"
+                    value={formData.currency}
+                    onChange={handleInputChange}
+                  >
+                    <option value="AZN">AZN</option>
+                    <option value="USD">USD</option>
+                    <option value="EUR">EUR</option>
                 </Select>
               </FormControl>
+
+                <FormControl mb={4}>
+                  <FormLabel>Etibarlılıq Başlanğıcı</FormLabel>
+                  <Input 
+                    type="datetime-local" 
+                    name="validFrom"
+                    value={formData.validFrom}
+                    onChange={handleInputChange}
+                  />
+                </FormControl>
+
+                <FormControl mb={4}>
+                  <FormLabel>Etibarlılıq Bitməsi (İstəyə bağlı)</FormLabel>
+                  <Input 
+                    type="datetime-local" 
+                    name="validTo"
+                    value={formData.validTo}
+                    onChange={handleInputChange}
+                  />
+                </FormControl>
+
               <FormControl mb={4}>
-                <FormLabel>Qiymət</FormLabel>
-                <Input type="number" placeholder="0.00" />
+                  <FormLabel>Qeydlər</FormLabel>
+                  <Input 
+                    type="text" 
+                    name="notes"
+                    value={formData.notes}
+                    onChange={handleInputChange}
+                    placeholder="Əlavə qeydlər"
+                  />
               </FormControl>
             </ModalBody>
+              <ModalFooter>
+                <Button variant="ghost" mr={3} onClick={handleModalClose}>
+                  Ləğv et
+                </Button>
+                <Button colorScheme="blue" type="submit" isLoading={submitting}>
+                  Yadda saxla
+                </Button>
+              </ModalFooter>
+            </form>
           </ModalContent>
         </Modal>
       </Box>

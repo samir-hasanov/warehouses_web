@@ -21,7 +21,7 @@ import {
   FiLayers,
   FiGrid,
 } from 'react-icons/fi';
-
+import { IoIosContacts } from "react-icons/io";
 const menuItems = [
   { path: '/', label: 'Dashboard', icon: FiHome },
   { path: '/warehouses', label: 'Anbarlar', icon: FiBox },
@@ -34,6 +34,7 @@ const menuItems = [
   { path: '/orders', label: 'Sifarişlər', icon: FiShoppingCart },
   { path: '/discounts', label: 'Endirimlər', icon: FiTag },
   { path: '/prices', label: 'Qiymətlər', icon: FiDollarSign },
+  { path: '/contacts', label: 'Contacts', icon: IoIosContacts }
 ];
 
 const Sidebar = () => {
@@ -47,39 +48,39 @@ const Sidebar = () => {
     <Box
       w="250px"
       h="100vh"
-      bg={bgColor}
+      bg={ bgColor }
       borderRight="1px"
-      borderColor={useColorModeValue('gray.200', 'gray.700')}
-      p={4}
+      borderColor={ useColorModeValue('gray.200', 'gray.700') }
+      p={ 4 }
       position="fixed"
-      left={0}
-      top={0}
+      left={ 0 }
+      top={ 0 }
     >
-      <VStack align="stretch" spacing={2}>
-        <Text fontSize="xl" fontWeight="bold" mb={4} px={2}>
+      <VStack align="stretch" spacing={ 2 }>
+        <Text fontSize="xl" fontWeight="bold" mb={ 4 } px={ 2 }>
           Anbar İdarəetmə
         </Text>
-        {menuItems.map((item) => {
+        { menuItems.map((item) => {
           const isActive = location.pathname === item.path;
           return (
-            <Link key={item.path} to={item.path}>
+            <Link key={ item.path } to={ item.path }>
               <HStack
-                px={4}
-                py={3}
+                px={ 4 }
+                py={ 3 }
                 borderRadius="md"
-                bg={isActive ? activeBg : 'transparent'}
-                color={isActive ? activeColor : 'inherit'}
-                _hover={{ bg: isActive ? activeBg : hoverBg }}
+                bg={ isActive ? activeBg : 'transparent' }
+                color={ isActive ? activeColor : 'inherit' }
+                _hover={ { bg: isActive ? activeBg : hoverBg } }
                 transition="all 0.2s"
               >
-                <Icon as={item.icon} boxSize={5} />
-                <Text fontWeight={isActive ? 'semibold' : 'normal'}>
-                  {item.label}
+                <Icon as={ item.icon } boxSize={ 5 } />
+                <Text fontWeight={ isActive ? 'semibold' : 'normal' }>
+                  { item.label }
                 </Text>
               </HStack>
             </Link>
           );
-        })}
+        }) }
       </VStack>
     </Box>
   );

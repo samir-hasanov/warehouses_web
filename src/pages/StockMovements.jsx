@@ -49,7 +49,7 @@ const StockMovements = () => {
   const [warehouses, setWarehouses] = useState([]);
   const [products, setProducts] = useState([]);
   const [submitting, setSubmitting] = useState(false);
-  
+
   // Form state
   const [movementType, setMovementType] = useState('');
   const [sourceWarehouseId, setSourceWarehouseId] = useState('');
@@ -57,13 +57,13 @@ const StockMovements = () => {
   const [movementDate, setMovementDate] = useState('');
   const [movementItems, setMovementItems] = useState([]);
   const [notes, setNotes] = useState('');
-  
+
   // Movement item form state
   const [selectedProductId, setSelectedProductId] = useState('');
   const [itemQuantity, setItemQuantity] = useState('');
   const [selectedProductStocks, setSelectedProductStocks] = useState([]);
   const [selectedProductTotalStock, setSelectedProductTotalStock] = useState(0);
-  
+
   const { isOpen, onOpen, onClose } = useDisclosure();
   const toast = useToast();
 
@@ -118,7 +118,7 @@ const StockMovements = () => {
 
   const loadProducts = async () => {
     try {
-      const response = await productService.getAll();
+      const response = await productService.getAll(1, 20);
       setProducts(response.data || []);
     } catch (error) {
       console.error('Məhsullar yüklənərkən xəta:', error);
@@ -247,7 +247,7 @@ const StockMovements = () => {
       };
 
       const response = await stockMovementService.create(payload);
-      
+
       toast({
         title: 'Uğurlu! ✅',
         description: `Hərəkət "${response.data.movementNumber || response.data.number || 'MOV-' + response.data.id}" uğurla yaradıldı`,
@@ -260,9 +260,9 @@ const StockMovements = () => {
       await loadMovements();
     } catch (error) {
       console.error('Hərəkət yaradılarkən xəta:', error);
-      const errorMessage = error.response?.data?.message || 
-                          error.response?.data?.errors || 
-                          'Hərəkət yaradılarkən xəta baş verdi';
+      const errorMessage = error.response?.data?.message ||
+        error.response?.data?.errors ||
+        'Hərəkət yaradılarkən xəta baş verdi';
       toast({
         title: 'Xəta',
         description: typeof errorMessage === 'string' ? errorMessage : JSON.stringify(errorMessage),
@@ -357,7 +357,7 @@ const StockMovements = () => {
   const handleCancel = async (id) => {
     const reason = window.prompt('Ləğv səbəbi:');
     if (!reason) return;
-    
+
     try {
       await stockMovementService.cancel(id, reason);
       toast({
@@ -380,20 +380,20 @@ const StockMovements = () => {
   return (
     <MainLayout>
       <Box>
-        <HStack justify="space-between" mb={6}>
+        <HStack justify="space-between" mb={ 6 }>
           <Heading size="lg">Stok Hərəkətləri</Heading>
           <HStack>
             <Select
               placeholder="Bütün növlər"
-              value={filterType}
-              onChange={(e) => setFilterType(e.target.value)}
+              value={ filterType }
+              onChange={ (e) => setFilterType(e.target.value) }
               maxW="200px"
             >
               <option value="STOCK_IN">Stok Girişi</option>
               <option value="STOCK_OUT">Stok Çıxışı</option>
               <option value="TRANSFER">Transfer</option>
             </Select>
-            <Button leftIcon={<FiPlus />} colorScheme="blue" onClick={onOpen}>
+            <Button leftIcon={ <FiPlus /> } colorScheme="blue" onClick={ onOpen }>
               Yeni Hərəkət
             </Button>
           </HStack>
@@ -401,46 +401,46 @@ const StockMovements = () => {
 
         <Card>
           <CardBody>
-            {loading ? (
-              <Center py={8}>
+            { loading ? (
+              <Center py={ 8 }>
                 <Spinner size="xl" color="blue.500" />
               </Center>
             ) : movements.length === 0 ? (
-              <Box textAlign="center" py={8}>
-                <Text fontSize="lg" color="gray.500" mb={4}>
+              <Box textAlign="center" py={ 8 }>
+                <Text fontSize="lg" color="gray.500" mb={ 4 }>
                   Hərəkət məlumatı tapılmadı
                 </Text>
                 <Button
-                  leftIcon={<FiPlus />}
+                  leftIcon={ <FiPlus /> }
                   colorScheme="blue"
-                  onClick={onOpen}
+                  onClick={ onOpen }
                 >
                   İlk Hərəkəti Yarat
                 </Button>
               </Box>
             ) : (
-            <TableContainer>
-              <Table variant="simple">
-                <Thead>
-                  <Tr>
-                    <Th>Hərəkət №</Th>
-                    <Th>Növ</Th>
-                    <Th>Mənbə Anbar</Th>
-                    <Th>Hədəf Anbar</Th>
-                    <Th>Tarix</Th>
-                    <Th>Status</Th>
-                    <Th>Əməliyyatlar</Th>
-                  </Tr>
-                </Thead>
-                <Tbody>
-                    {movements.map((movement) => {
+              <TableContainer>
+                <Table variant="simple">
+                  <Thead>
+                    <Tr>
+                      <Th>Hərəkət №</Th>
+                      <Th>Növ</Th>
+                      <Th>Mənbə Anbar</Th>
+                      <Th>Hədəf Anbar</Th>
+                      <Th>Tarix</Th>
+                      <Th>Status</Th>
+                      <Th>Əməliyyatlar</Th>
+                    </Tr>
+                  </Thead>
+                  <Tbody>
+                    { movements.map((movement) => {
                       const isExpanded = expandedRows.has(movement.id);
                       const items = movement.items || [];
                       return (
-                        <React.Fragment key={movement.id}>
-                          <Tr 
+                        <React.Fragment key={ movement.id }>
+                          <Tr
                             cursor="pointer"
-                            onClick={() => {
+                            onClick={ () => {
                               const newExpanded = new Set(expandedRows);
                               if (isExpanded) {
                                 newExpanded.delete(movement.id);
@@ -448,82 +448,82 @@ const StockMovements = () => {
                                 newExpanded.add(movement.id);
                               }
                               setExpandedRows(newExpanded);
-                            }}
-                            _hover={{ bg: 'gray.50' }}
+                            } }
+                            _hover={ { bg: 'gray.50' } }
                           >
                             <Td>
                               <HStack>
                                 <Text fontWeight="semibold">
-                                  {movement.movementNumber || movement.number || `MOV-${movement.id}`}
+                                  { movement.movementNumber || movement.number || `MOV-${movement.id}` }
                                 </Text>
-                                {items.length > 0 && (
+                                { items.length > 0 && (
                                   <Badge colorScheme="blue" fontSize="xs">
-                                    {items.length} məhsul
+                                    { items.length } məhsul
                                   </Badge>
-                                )}
+                                ) }
                               </HStack>
                             </Td>
-                      <Td>
+                            <Td>
                               <Badge>
-                                {getTypeLabel(movement.movementType || movement.type)}
-                        </Badge>
-                      </Td>
-                      <Td>
-                              {movement.sourceWarehouse?.name || 
-                               movement.sourceWarehouseName || 
-                               '-'}
-                            </Td>
-                            <Td>
-                              {movement.targetWarehouse?.name || 
-                               movement.targetWarehouseName || 
-                               '-'}
-                            </Td>
-                            <Td>
-                              {movement.movementDate || movement.date || movement.createdAt
-                                ? new Date(movement.movementDate || movement.date || movement.createdAt).toLocaleString('az-AZ', {
-                                    year: 'numeric',
-                                    month: '2-digit',
-                                    day: '2-digit',
-                                    hour: '2-digit',
-                                    minute: '2-digit',
-                                  })
-                                : '-'}
-                            </Td>
-                            <Td>
-                              <Badge colorScheme={getStatusColor(movement.status)}>
-                                {getStatusLabel(movement.status)}
+                                { getTypeLabel(movement.movementType || movement.type) }
                               </Badge>
                             </Td>
-                            <Td onClick={(e) => e.stopPropagation()}>
-                        <HStack spacing={2}>
-                          {movement.status === 'PENDING' && (
-                            <>
-                              <IconButton
-                                icon={<FiCheck />}
-                                size="sm"
-                                colorScheme="green"
+                            <Td>
+                              { movement.sourceWarehouse?.name ||
+                                movement.sourceWarehouseName ||
+                                '-' }
+                            </Td>
+                            <Td>
+                              { movement.targetWarehouse?.name ||
+                                movement.targetWarehouseName ||
+                                '-' }
+                            </Td>
+                            <Td>
+                              { movement.movementDate || movement.date || movement.createdAt
+                                ? new Date(movement.movementDate || movement.date || movement.createdAt).toLocaleString('az-AZ', {
+                                  year: 'numeric',
+                                  month: '2-digit',
+                                  day: '2-digit',
+                                  hour: '2-digit',
+                                  minute: '2-digit',
+                                })
+                                : '-' }
+                            </Td>
+                            <Td>
+                              <Badge colorScheme={ getStatusColor(movement.status) }>
+                                { getStatusLabel(movement.status) }
+                              </Badge>
+                            </Td>
+                            <Td onClick={ (e) => e.stopPropagation() }>
+                              <HStack spacing={ 2 }>
+                                { movement.status === 'PENDING' && (
+                                  <>
+                                    <IconButton
+                                      icon={ <FiCheck /> }
+                                      size="sm"
+                                      colorScheme="green"
                                       variant="ghost"
-                                aria-label="Təsdiqlə"
-                                      onClick={() => handleApprove(movement.id)}
-                              />
-                              <IconButton
-                                icon={<FiX />}
-                                size="sm"
-                                colorScheme="red"
+                                      aria-label="Təsdiqlə"
+                                      onClick={ () => handleApprove(movement.id) }
+                                    />
+                                    <IconButton
+                                      icon={ <FiX /> }
+                                      size="sm"
+                                      colorScheme="red"
                                       variant="ghost"
-                                aria-label="Ləğv et"
-                                      onClick={() => handleCancel(movement.id)}
-                              />
-                            </>
-                          )}
-                        </HStack>
+                                      aria-label="Ləğv et"
+                                      onClick={ () => handleCancel(movement.id) }
+                                    />
+                                  </>
+                                ) }
+                              </HStack>
                             </Td>
                           </Tr>
-                          {isExpanded && items.length > 0 && (
+                          { isExpanded && items.length > 0 && (
                             <Tr>
-                              <Td colSpan={7} bg="gray.50" py={4}>
-                                <Box pl={4}>
-                                  <Text fontWeight="semibold" mb={3} fontSize="sm">
+                              <Td colSpan={ 7 } bg="gray.50" py={ 4 }>
+                                <Box pl={ 4 }>
+                                  <Text fontWeight="semibold" mb={ 3 } fontSize="sm">
                                     Hərəkət Məhsulları:
                                   </Text>
                                   <Table variant="simple" size="sm">
@@ -536,171 +536,171 @@ const StockMovements = () => {
                                       </Tr>
                                     </Thead>
                                     <Tbody>
-                                      {items.map((item, idx) => (
-                                        <Tr key={idx}>
+                                      { items.map((item, idx) => (
+                                        <Tr key={ idx }>
                                           <Td>
-                                            {item.product?.name || item.productName || '-'}
+                                            { item.product?.name || item.productName || '-' }
                                           </Td>
                                           <Td>
                                             <Text fontSize="xs" color="gray.600">
-                                              {item.product?.code || item.productCode || '-'}
+                                              { item.product?.code || item.productCode || '-' }
                                             </Text>
                                           </Td>
                                           <Td>
                                             <Text fontWeight="semibold">
-                                              {item.quantity || 0}
+                                              { item.quantity || 0 }
                                             </Text>
                                           </Td>
                                           <Td>
-                                            {item.product?.unit || item.unit || 'ədəd'}
-                      </Td>
-                    </Tr>
-                  ))}
+                                            { item.product?.unit || item.unit || 'ədəd' }
+                                          </Td>
+                                        </Tr>
+                                      )) }
                                     </Tbody>
                                   </Table>
                                 </Box>
                               </Td>
                             </Tr>
-                          )}
+                          ) }
                         </React.Fragment>
                       );
-                    })}
-                </Tbody>
-              </Table>
-            </TableContainer>
-            )}
+                    }) }
+                  </Tbody>
+                </Table>
+              </TableContainer>
+            ) }
           </CardBody>
         </Card>
 
-        <Modal isOpen={isOpen} onClose={onClose} size="2xl" scrollBehavior="inside">
+        <Modal isOpen={ isOpen } onClose={ onClose } size="2xl" scrollBehavior="inside">
           <ModalOverlay />
           <ModalContent maxH="90vh">
             <ModalHeader>Yeni Stok Hərəkəti</ModalHeader>
             <ModalCloseButton />
-            <ModalBody pb={6}>
-              <VStack spacing={4} align="stretch">
-                {/* Hərəkət növü */}
+            <ModalBody pb={ 6 }>
+              <VStack spacing={ 4 } align="stretch">
+                {/* Hərəkət növü */ }
                 <FormControl isRequired>
                   <FormLabel>Hərəkət Növü *</FormLabel>
                   <Select
                     placeholder="Hərəkət növü seçin"
-                    value={movementType}
-                    onChange={(e) => {
+                    value={ movementType }
+                    onChange={ (e) => {
                       setMovementType(e.target.value);
                       // Reset warehouse selections when type changes
                       setSourceWarehouseId('');
                       setTargetWarehouseId('');
-                    }}
+                    } }
                     bg="white"
                   >
-                  <option value="STOCK_IN">Stok Girişi</option>
-                  <option value="STOCK_OUT">Stok Çıxışı</option>
-                  <option value="TRANSFER">Transfer</option>
-                </Select>
-              </FormControl>
+                    <option value="STOCK_IN">Stok Girişi</option>
+                    <option value="STOCK_OUT">Stok Çıxışı</option>
+                    <option value="TRANSFER">Transfer</option>
+                  </Select>
+                </FormControl>
 
-                {/* Anbar seçimi */}
-                <HStack spacing={3}>
-                  {(movementType === 'TRANSFER' || movementType === 'STOCK_OUT') && (
-                    <FormControl isRequired flex={1}>
+                {/* Anbar seçimi */ }
+                <HStack spacing={ 3 }>
+                  { (movementType === 'TRANSFER' || movementType === 'STOCK_OUT') && (
+                    <FormControl isRequired flex={ 1 }>
                       <FormLabel>Mənbə Anbar *</FormLabel>
                       <Select
                         placeholder="Mənbə anbar seçin"
-                        value={sourceWarehouseId}
-                        onChange={(e) => setSourceWarehouseId(e.target.value)}
+                        value={ sourceWarehouseId }
+                        onChange={ (e) => setSourceWarehouseId(e.target.value) }
                         bg="white"
                       >
-                        {warehouses.map((warehouse) => (
-                          <option key={warehouse.id} value={warehouse.id}>
-                            {warehouse.name} ({warehouse.code})
+                        { warehouses.map((warehouse) => (
+                          <option key={ warehouse.id } value={ warehouse.id }>
+                            { warehouse.name } ({ warehouse.code })
                           </option>
-                        ))}
+                        )) }
                       </Select>
                     </FormControl>
-                  )}
-                  {(movementType === 'STOCK_IN' || movementType === 'TRANSFER') && (
-                    <FormControl isRequired flex={1}>
+                  ) }
+                  { (movementType === 'STOCK_IN' || movementType === 'TRANSFER') && (
+                    <FormControl isRequired flex={ 1 }>
                       <FormLabel>Hədəf Anbar *</FormLabel>
                       <Select
                         placeholder="Hədəf anbar seçin"
-                        value={targetWarehouseId}
-                        onChange={(e) => setTargetWarehouseId(e.target.value)}
+                        value={ targetWarehouseId }
+                        onChange={ (e) => setTargetWarehouseId(e.target.value) }
                         bg="white"
                       >
-                        {warehouses.map((warehouse) => (
-                          <option key={warehouse.id} value={warehouse.id}>
-                            {warehouse.name} ({warehouse.code})
+                        { warehouses.map((warehouse) => (
+                          <option key={ warehouse.id } value={ warehouse.id }>
+                            { warehouse.name } ({ warehouse.code })
                           </option>
-                        ))}
+                        )) }
                       </Select>
                     </FormControl>
-                  )}
+                  ) }
                 </HStack>
 
-                {/* Tarix */}
+                {/* Tarix */ }
                 <FormControl>
-                <FormLabel>Tarix</FormLabel>
+                  <FormLabel>Tarix</FormLabel>
                   <Input
                     type="datetime-local"
-                    value={movementDate}
-                    onChange={(e) => setMovementDate(e.target.value)}
+                    value={ movementDate }
+                    onChange={ (e) => setMovementDate(e.target.value) }
                     bg="white"
                   />
                 </FormControl>
 
                 <Divider />
 
-                {/* Hərəkət məhsulları */}
+                {/* Hərəkət məhsulları */ }
                 <Box>
-                  <Heading size="sm" mb={3} color="gray.700">
+                  <Heading size="sm" mb={ 3 } color="gray.700">
                     Hərəkət Məhsulları *
                   </Heading>
-                  
-                  {/* Məhsul əlavə et */}
-                  <HStack spacing={2} mb={4}>
-                    <FormControl flex={2}>
+
+                  {/* Məhsul əlavə et */ }
+                  <HStack spacing={ 2 } mb={ 4 }>
+                    <FormControl flex={ 2 }>
                       <Select
                         placeholder="Məhsul seçin"
-                        value={selectedProductId}
-                        onChange={(e) => setSelectedProductId(e.target.value)}
+                        value={ selectedProductId }
+                        onChange={ (e) => setSelectedProductId(e.target.value) }
                         bg="white"
                       >
-                        {products
+                        { products
                           .filter(p => !movementItems.find(item => item.productId === p.id))
                           .map((product) => (
-                            <option key={product.id} value={product.id}>
-                              {product.name} ({product.code}) - {product.unit}
+                            <option key={ product.id } value={ product.id }>
+                              { product.name } ({ product.code }) - { product.unit }
                             </option>
-                          ))}
+                          )) }
                       </Select>
                     </FormControl>
-                    <FormControl flex={1}>
+                    <FormControl flex={ 1 }>
                       <Input
                         type="number"
                         step="0.001"
                         min="0.001"
                         placeholder="Miqdar"
-                        value={itemQuantity}
-                        onChange={(e) => setItemQuantity(e.target.value)}
+                        value={ itemQuantity }
+                        onChange={ (e) => setItemQuantity(e.target.value) }
                         bg="white"
                       />
                     </FormControl>
                     <Button
                       colorScheme="green"
-                      onClick={addMovementItem}
-                      isDisabled={!selectedProductId || !itemQuantity}
+                      onClick={ addMovementItem }
+                      isDisabled={ !selectedProductId || !itemQuantity }
                     >
                       Əlavə Et
                     </Button>
                   </HStack>
 
-                  {/* Seçilmiş məhsul üçün mövcud stok məlumatları */}
-                  {selectedProductId && (
-                    <Box mb={4} p={3} bg="blue.50" borderRadius="md">
-                      <Text fontSize="sm" fontWeight="semibold" mb={2}>
+                  {/* Seçilmiş məhsul üçün mövcud stok məlumatları */ }
+                  { selectedProductId && (
+                    <Box mb={ 4 } p={ 3 } bg="blue.50" borderRadius="md">
+                      <Text fontSize="sm" fontWeight="semibold" mb={ 2 }>
                         Seçilmiş məhsulun sistemdə mövcud stoku:
                       </Text>
-                      {selectedProductStocks.length === 0 ? (
+                      { selectedProductStocks.length === 0 ? (
                         <Text fontSize="sm" color="gray.600">
                           Bu məhsul üçün sistemdə stok məlumatı yoxdur. Əgər anbarınızda fiziki stok
                           varsa, əvvəlcə <strong>Stok Əlavə Et</strong> bölməsindən sistemə əlavə
@@ -708,37 +708,37 @@ const StockMovements = () => {
                         </Text>
                       ) : (
                         <>
-                          <HStack spacing={2} flexWrap="wrap" mb={2}>
-                            {selectedProductStocks.map((stock) => (
+                          <HStack spacing={ 2 } flexWrap="wrap" mb={ 2 }>
+                            { selectedProductStocks.map((stock) => (
                               <Badge
-                                key={stock.id}
+                                key={ stock.id }
                                 colorScheme="blue"
-                                p={2}
+                                p={ 2 }
                                 fontSize="xs"
                               >
-                                {stock.warehouse?.name || stock.warehouseName}:{' '}
-                                {stock.availableQuantity || stock.quantity || 0}{' '}
+                                { stock.warehouse?.name || stock.warehouseName }:{ ' ' }
+                                { stock.availableQuantity || stock.quantity || 0 }{ ' ' }
                                 {
                                   products.find(p => p.id === Number(selectedProductId))?.unit ||
                                   ''
                                 }
                               </Badge>
-                            ))}
+                            )) }
                           </HStack>
                           <Text fontSize="sm" color="blue.700">
-                            Ümumi sistem stok: <strong>{selectedProductTotalStock}</strong>{' '}
+                            Ümumi sistem stok: <strong>{ selectedProductTotalStock }</strong>{ ' ' }
                             {
                               products.find(p => p.id === Number(selectedProductId))?.unit ||
                               ''
                             }
                           </Text>
                         </>
-                      )}
+                      ) }
                     </Box>
-                  )}
+                  ) }
 
-                  {/* Məhsul siyahısı */}
-                  {movementItems.length > 0 ? (
+                  {/* Məhsul siyahısı */ }
+                  { movementItems.length > 0 ? (
                     <TableContainer>
                       <Table variant="simple" size="sm">
                         <Thead>
@@ -750,69 +750,69 @@ const StockMovements = () => {
                           </Tr>
                         </Thead>
                         <Tbody>
-                          {movementItems.map((item, index) => (
-                            <Tr key={index}>
+                          { movementItems.map((item, index) => (
+                            <Tr key={ index }>
                               <Td>
                                 <Box>
                                   <Text fontWeight="semibold" fontSize="sm">
-                                    {item.productName}
+                                    { item.productName }
                                   </Text>
                                   <Text fontSize="xs" color="gray.500">
-                                    {item.productCode}
+                                    { item.productCode }
                                   </Text>
                                 </Box>
                               </Td>
-                              <Td>{item.quantity}</Td>
-                              <Td>{item.unit}</Td>
+                              <Td>{ item.quantity }</Td>
+                              <Td>{ item.unit }</Td>
                               <Td>
                                 <IconButton
-                                  icon={<FiTrash2 />}
+                                  icon={ <FiTrash2 /> }
                                   size="sm"
                                   colorScheme="red"
                                   variant="ghost"
                                   aria-label="Sil"
-                                  onClick={() => removeMovementItem(index)}
+                                  onClick={ () => removeMovementItem(index) }
                                 />
                               </Td>
                             </Tr>
-                          ))}
+                          )) }
                         </Tbody>
                       </Table>
                     </TableContainer>
                   ) : (
-                    <Box textAlign="center" py={4} bg="gray.50" borderRadius="md">
+                    <Box textAlign="center" py={ 4 } bg="gray.50" borderRadius="md">
                       <Text color="gray.500" fontSize="sm">
                         Hələ heç bir məhsul əlavə edilməyib
                       </Text>
                     </Box>
-                  )}
+                  ) }
                 </Box>
 
                 <Divider />
 
-                {/* Qeydlər */}
+                {/* Qeydlər */ }
                 <FormControl>
                   <FormLabel>Qeydlər</FormLabel>
                   <Textarea
                     placeholder="Hərəkət haqqında əlavə qeydlər..."
-                    value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
-                    rows={3}
+                    value={ notes }
+                    onChange={ (e) => setNotes(e.target.value) }
+                    rows={ 3 }
                     bg="white"
                   />
-              </FormControl>
+                </FormControl>
               </VStack>
             </ModalBody>
-            <HStack justify="flex-end" p={4} borderTop="1px" borderColor="gray.200">
-              <Button variant="ghost" mr={2} onClick={onClose} leftIcon={<FiX />}>
+            <HStack justify="flex-end" p={ 4 } borderTop="1px" borderColor="gray.200">
+              <Button variant="ghost" mr={ 2 } onClick={ onClose } leftIcon={ <FiX /> }>
                 Ləğv et
               </Button>
               <Button
                 colorScheme="blue"
-                onClick={handleCreateMovement}
-                isLoading={submitting}
-                leftIcon={<FiPlus />}
-                isDisabled={!movementType || movementItems.length === 0}
+                onClick={ handleCreateMovement }
+                isLoading={ submitting }
+                leftIcon={ <FiPlus /> }
+                isDisabled={ !movementType || movementItems.length === 0 }
               >
                 Hərəkət Yarat
               </Button>
